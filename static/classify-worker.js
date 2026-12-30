@@ -1,8 +1,8 @@
 // classify-worker.js — Barbet classifier (onnxruntime-web WASM) in its own worker.
 // Keeps multi-second classifier inference off the main thread and isolates ORT's wasm heap, so a failed
-// or out-of-memory runtime is replaced simply by terminating this worker (see app/engine.js).
+// or out-of-memory runtime is replaced simply by terminating this worker (see src/lib/engine/engine.js).
 
-const BUILD_VERSION = new URL(self.location.href).searchParams.get("v") || "__BUILD_VERSION__";
+const BUILD_VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
 importScripts("wasm-shim.js?v=" + encodeURIComponent(BUILD_VERSION));
 importScripts("cache-store.js?v=" + encodeURIComponent(BUILD_VERSION));
 

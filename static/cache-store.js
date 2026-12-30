@@ -1,4 +1,4 @@
-// cache-store.js — IndexedDB cache shared by the page (app/engine.js) and classic workers
+// cache-store.js — IndexedDB cache shared by the page (src/lib/engine/engine.js) and classic workers
 // (worker.js, classify-worker.js). Loaded as a classic script so it can be used with importScripts.
 //
 // Stores:
@@ -20,7 +20,8 @@
   // Model/data assets (classifier + ESM2 weights, pressed marker HMM DBs, taxonomy tree, ESM vocab)
   // are mirrored in the `barbet-models` Cloudflare R2 bucket behind this custom domain, so the repo
   // itself carries no multi-hundred-MB weights. For local development, point this back at
-  // `new URL("assets/", global.location.href).href` to serve the local assets/ directory.
+  // `new URL("assets/", global.location.href).href` to use the local assets/ directory, which the dev
+  // and preview servers and serve.py expose at /assets/.
   const ASSET_BASE = "https://data.barbet.cpg.org.au/assets/";
   const MAX_PIPELINE = 100; // default LRU cap (main passes the user setting)
   const MAX_EMBEDDINGS = 2048; // shared marker-protein embedding cache

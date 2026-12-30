@@ -3,13 +3,16 @@
 // end-to-end runSample(). The main thread creates no WebAssembly memories; all wasm runs in
 // stage workers (worker.js) / classify-worker.js.
 
+import { version } from "$app/environment";
+import { asset } from "$app/paths";
+
 // Model/data assets come from the barbet-models R2 bucket (defined in cache-store.js).
 const ASSET_BASE = globalThis.BarbetCache.assetBase;
-const BUILD_VERSION = "__BUILD_VERSION__";
-function versionedUrl(spec) {
-  const url = new URL(spec, import.meta.url);
-  url.searchParams.set("v", BUILD_VERSION);
-  return url;
+
+// The classic workers live unhashed in static/, so the build version busts their cache; each worker
+// passes it on to the scripts it imports.
+function workerUrl(file) {
+  return `${asset(file)}?v=${encodeURIComponent(version)}`;
 }
 
 export const MODELS = {
@@ -143,7 +146,7 @@ function resetClassifierWorker() {
 
 function getClassifierWorker() {
   if (_classifierWorker) return _classifierWorker;
-  const w = new Worker(versionedUrl("../classify-worker.js"));
+  const w = new Worker(workerUrl("/classify-worker.js"));
   w.onmessage = (ev) => {
     const m = ev.data;
     if (!m || typeof m.id !== "number") return;
@@ -465,7 +468,7 @@ export function resourceBudget() {
 
 // One classic worker.js stage; requests are JSON + transferables, replies are {id, ok, result|error}.
 function spawnStageWorker() {
-  const w = new Worker(versionedUrl("../worker.js"));
+  const w = new Worker(workerUrl("/worker.js"));
   const pending = new Map();
   let nextId = 0;
   let dead = false;

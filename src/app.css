@@ -119,6 +119,9 @@ h1[tabindex="-1"]:focus { outline: none; }
   border: 0 !important;
 }
 
+/* SvelteKit's route announcer would only repeat the page title: opening a view moves focus to its heading. */
+#svelte-announcer { display: none; }
+
 .noscript {
   max-width: 640px;
   margin: var(--s7) auto;
@@ -340,7 +343,7 @@ kbd {
   width: 34px;
   height: 34px;
   border-radius: 9px;
-  background: var(--cream) url("assets/barbet-dog.png") center / 78% no-repeat;
+  background: var(--cream) url("/assets/barbet-dog.png") center / 78% no-repeat;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / .35), 0 1px 0 rgb(0 0 0 / .25);
 }
 
@@ -848,7 +851,7 @@ body:has(.intake-foot) .toasts { bottom: 124px; }
 
 /* ---------------------------------------------------------------- responsive */
 
-/* Matches `narrow` in main.js: the sample list becomes a drawer. */
+/* Matches `narrow` in lib/state/navigation.js: the sample list becomes a drawer. */
 @media (max-width: 1099px) {
   .shell { grid: "bar" var(--bar-h) "main" minmax(0, 1fr) / minmax(0, 1fr); }
   .side-toggle { display: inline-flex; }

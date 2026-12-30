@@ -1,11 +1,11 @@
 // worker.js — stage worker for the Barbet browser pipeline (off the main thread).
-// Classic worker started by app/engine.js in one of three roles, each with its own op set:
+// Classic worker started by src/lib/engine/engine.js in one of three roles, each with its own op set:
 //   prodigal   — nucleotide genome FASTA → predicted proteins (one worker per job)
 //   hmm        — hmmInit / hmmSearch against a pressed marker HMM DB (one persistent worker per DB)
 //   esm        — esmInit / esmEmbed for ESM2 t6 int8 embeddings (one persistent worker)
 // The engine's resource scheduler decides how many Prodigal jobs and which HMM/ESM jobs run at once.
 
-const BUILD_VERSION = new URL(self.location.href).searchParams.get("v") || "__BUILD_VERSION__";
+const BUILD_VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
 importScripts("wasm-shim.js?v=" + encodeURIComponent(BUILD_VERSION));
 importScripts("cache-store.js?v=" + encodeURIComponent(BUILD_VERSION));
 

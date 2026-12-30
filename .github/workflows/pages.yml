@@ -27,15 +27,22 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v6
 
-      - name: Stamp cache-busting build version
-        run: |
-          VERSION="${GITHUB_SHA::12}"
-          sed -i "s/__BUILD_VERSION__/${VERSION}/g" index.html app/main.js app/engine.js worker.js classify-worker.js
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: .
+          path: build
 
       - name: Deploy to GitHub Pages
         id: deployment

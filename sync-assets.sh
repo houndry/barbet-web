@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Sync BarbetWeb's local assets/ mirror to the barbet-models R2 bucket.
+# Sync BarbetWeb's model/data mirror (assets/) and tracked images (static/assets/) to the
+# barbet-models R2 bucket.
 # Usage: ./sync-assets.sh [extra rclone flags...]   e.g. ./sync-assets.sh --dry-run
 set -euo pipefail
 
@@ -11,9 +12,11 @@ if ! command -v rclone >/dev/null 2>&1; then
 fi
 
 REMOTE="${BARBET_ASSETS_REMOTE:-r2:barbet-models/assets}"
-echo "Syncing $(pwd)/assets -> ${REMOTE}"
-exec rclone copy assets "$REMOTE" \
-  --checksum \
-  --header "Cache-Control: public, max-age=604800, immutable" \
-  --progress \
-  "$@"
+for source in assets static/assets; do
+  echo "Syncing $(pwd)/${source} -> ${REMOTE}"
+  rclone copy "$source" "$REMOTE" \
+    --checksum \
+    --header "Cache-Control: public, max-age=604800, immutable" \
+    --progress \
+    "$@"
+done

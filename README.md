@@ -3,20 +3,41 @@
 BarbetWeb is the browser (onnxruntime-web WASM) version of the trained Barbet classifier plus the
 ESM2 embedding front-end and the hierarchical-softmax taxonomy decoder.
 
+It is a client-side SvelteKit app (Svelte 5, `@sveltejs/adapter-static`, plain JavaScript): one
+prerendered HTML shell, no server runtime and no back end.
+
 ## Files
-- `index.html`, `styles.css` — minimal shell + Field Ledger design system; head includes description,
-  Open Graph/Twitter tags with the Barbet logo (`https://data.barbet.cpg.org.au/assets/barbet-logo.png`)
-  and favicons (`.ico` 16/32/48 + PNG 16/32/192 + 180 px apple-touch-icon, all generated from the dog logo)
-- `app/main.js` — **merged Workbench × Mission Control app** (single-screen workspace; see below)
-- `app/engine.js` — ORT classifier sessions, taxonomy tree, hierarchical-softmax decode, barbet stack
+- `src/app.html` — page template: description, Open Graph/Twitter tags with the Barbet logo
+  (`https://data.barbet.cpg.org.au/assets/barbet-logo.png`), favicons, and the classic `cache-store.js` script
+- `src/app.css` — Field Ledger design system, one global stylesheet with all responsive rules
+- `src/hooks.js` — lets the app also load as `/index.html`
+- `src/routes/` — the single route `/` (`ssr = false`, `prerender = true`); views are chosen by the URL hash
+- `src/lib/components/` — `App.svelte` (shell, page-wide keyboard/drag/unload events), `TopBar`, `Sidebar`,
+  `ExportDialog`, `ModelView`, `Toasts`, …, and one folder per larger view: `files/`, `overview/`, `sample/`, `settings/`
+- `src/lib/state/` — reactive state and the actions that change it: `app.svelte.js` (all application
+  state), `sample.svelte.js` (`Sample` / `StagedFile` records), `sample-list.svelte.js` (filter, sort,
+  groups), `ui.svelte.js` (toasts, announcements, drawer), `navigation.js` (hash views, history, focus),
+  `intake.js`, `queue.js`, `settings.js`, `taxonomy.js`, `browser-cache.svelte.js`
+- `src/lib/*.js` — helpers without UI state: `models.js`, `run-settings.js`, `confidence.js`, `stages.js`
+  (progress model), `fasta.js` (sniffing, gzip/bgzip), `pipeline-memo.js`, `taxonomy.js`, `exports.js`, `format.js`, …
+- `src/lib/engine/engine.js` — ORT classifier sessions, taxonomy tree, hierarchical-softmax decode, barbet stack
   builder, shared stage workers + resource scheduler, `setCpuBudget`/`resourceBudget`/`runSample`
-- `app/flow.js` — cpg-portal-style per-sample taxonomy flow renderer (`setFlowTree`, `renderSampleFlow`)
-- `worker.js` — streaming pipeline in a Web Worker: Prodigal → marker-only Pfam + TIGRFAM hmmsearch (pressed DBs) →
-  ESM2 t6 embeddings (fp32 on desktop, int8 on phones) → returns marker embeddings (`worker.js` unchanged by the UI)
-- `serve.py` — static server: COOP/COEP headers (SharedArrayBuffer / threaded wasm), gzip-on-the-fly for
+- `src/lib/engine/flow.js` — cpg-portal-style per-sample taxonomy flow renderer (`setFlowTree`, `renderSampleFlow`)
+- `static/` — files copied into the build as they are:
+  - `worker.js` — streaming pipeline in a classic Web Worker: Prodigal → marker-only Pfam + TIGRFAM hmmsearch
+    (pressed DBs) → ESM2 t6 embeddings (fp32 on desktop, int8 on phones) → returns marker embeddings
+  - `classify-worker.js`, `wasm-shim.js`, `cache-store.js` — classifier worker, `WebAssembly.Memory` shim, IndexedDB cache
+  - `ort/` — onnxruntime-web 1.31.1 CPU-only bundle (`ort.wasm.min.js` + `ort-wasm-simd-threaded.{mjs,wasm}`),
+    copied from the `onnxruntime-web` dev dependency
+  - `wasm-tools/` — Prodigal and hmmsearch wasm builds
+  - `assets/barbet-dog.png` — cropped transparent dog from the logo (brand mark + Files illustration);
+    `assets/barbet-logo.png` is the original logo (used by the social tags through R2)
+  - favicons (`.ico` 16/32/48 + PNG 16/32/192 + 180 px apple-touch-icon, all generated from the dog logo)
+- `serve.py` — local server for the built site: COOP/COEP headers (SharedArrayBuffer / threaded wasm), gzip-on-the-fly for
   `.wasm/.js/.mjs/.css/.json/.svg` + pressed HMM files (prodigal.wasm 11.3 MB → 0.58 MB), immutable
-  caching for successful `/assets /ort /wasm-tools` responses only (404s are `no-store`), binds 127.0.0.1
-- `ort/` — onnxruntime-web 1.31.1 CPU-only bundle (`ort.wasm.min.js` + `ort-wasm-simd-threaded.{mjs,wasm}`)
+  caching for successful `/_app/immutable /assets /ort /wasm-tools` responses only (404s are `no-store`), binds 127.0.0.1
+
+The remaining `assets/` files are the local, gitignored mirror of the R2 bucket. They are never part of a build:
 - `assets/rank1024_int8.onnx` — knowledge-distilled rank-512 low-rank classifier, `MatMulNBits` 8-bit weights (block 32, symmetric) after QAT (73 MB; genus 0.986 / species 0.949 on the 1,000-genome validation sample; **default model everywhere**, labeled `Distilled (fast, 73 MB)`; only model on phones)
 - `assets/nbits4_bs128_asym_acc4.onnx` — full model, 4-bit `MatMulNBits` (block 128, asymmetric, accuracy_level 4), non-distilled (233 MB; genus 0.985 / species 0.957; desktop only), labeled `Full 4-bit (more accurate, 233 MB)`
 - `assets/full_dynint8.onnx` — full model, dynamic int8 (`quantize_dynamic`, QInt8 per-channel), non-distilled; most accurate and fast in ORT-web (436 MB; genus 0.995 / species 0.977; desktop only), labeled `Full int8 (most accurate, 436 MB)`
@@ -26,7 +47,6 @@ ESM2 embedding front-end and the hierarchical-softmax taxonomy decoder.
 - `assets/bac120-pfam.hmm.h3*`, `assets/bac120-tigrfam.hmm.h3*` — pressed BAC120 marker HMM databases
   (6 Pfam + 114 TIGRFAM = 120 models, 20.8 MB vs 35.7 MB for the full GTDB-Tk marker sets; `hmmpress`)
 - `assets/tree.json.gz` — hierarchical-softmax taxonomy tree (76,636 nodes, 66,345 slots)
-- `assets/barbet-dog.png` — cropped transparent dog from the logo (brand mark + Files illustration); `assets/barbet-logo.png` is the original logo (reference only)
 - `test/` — sample files (`ecoli.fna`, `ecoli.orfs.faa`, globin HMMs, demo stacks)
   `ecoli.fna` is *E. coli* K-12 MG1655 (RS_GCF_000005845.2), which GTDB r232 (the tree's taxonomy)
   labels `g__G047199095;s__G047199095 sp047199095` — an acknowledged r232 WitChi-filtering artifact
@@ -38,14 +58,24 @@ ESM2 embedding front-end and the hierarchical-softmax taxonomy decoder.
 
 ## Run
 ```bash
-cd ../barbet-web
-python3 serve.py 8766        # COOP/COEP headers required for threaded wasm
-# open http://127.0.0.1:8766/
+npm install
+npm run dev                  # development server with hot reload, http://127.0.0.1:8766/
+npm run check                # svelte-check
+
+npm run build                # static site in build/
+python3 serve.py 8766        # serve build/ (or: npm run preview)
 ```
+All three servers send the COOP/COEP headers that threaded wasm needs. Another port works with
+`npm run dev -- --port 8767` or `python3 serve.py 8767`, but the R2 bucket's CORS rules allow
+`http://127.0.0.1:8766` as the only local origin: on other ports models and taxonomy do not load
+unless `ASSET_BASE` points at the local mirror (below).
 
 ## GitHub Pages
-Pushes to `main` deploy the tracked static site via `.github/workflows/pages.yml` to
+Pushes to `main` run `npm ci && npm run build` in `.github/workflows/pages.yml` and deploy `build/` to
 **https://houndry.github.io/barbet-web/** (also runnable manually with `workflow_dispatch`).
+The build uses relative URLs, so the same files work under `/barbet-web/` and at the root of a custom
+domain such as `https://barbet.cpg.org.au`. Vite hashes the app's scripts and styles; `cache-store.js` and
+the workers are requested with `?v=<commit>` (`kit.version.name` in `svelte.config.js`).
 GitHub Pages cannot send COOP/COEP headers, so the app falls back to single-threaded wasm there.
 Model/data assets stay on the `barbet-models` R2 bucket, so the bucket's CORS allowed origins must
 include **`https://houndry.github.io`** (and any custom Pages domain) or browser fetches of
@@ -53,13 +83,14 @@ include **`https://houndry.github.io`** (and any custom Pages domain) or browser
 
 Model/data assets (classifier + ESM2 ONNX weights, pressed BAC120 marker HMM DBs, `tree.json.gz`,
 `demo_esm.json`) are served from the `barbet-models` Cloudflare R2 bucket behind the custom domain
-`https://data.barbet.cpg.org.au/assets/` (`ASSET_BASE` in `cache-store.js`). To run against the local
-`assets/` directory instead, set `ASSET_BASE` to `new URL("assets/", global.location.href).href`.
-Upload/refresh the mirror with the helper script (uses the global `rclone` `r2:` remote;
+`https://data.barbet.cpg.org.au/assets/` (`ASSET_BASE` in `static/cache-store.js`). To run against the local
+`assets/` directory instead, set `ASSET_BASE` to `new URL("assets/", global.location.href).href`; the
+dev and preview servers and `serve.py` expose the mirror at `/assets/`.
+Upload/refresh the bucket with the helper script (uses the global `rclone` `r2:` remote;
 override the target with `BARBET_ASSETS_REMOTE` if needed):
 
 ```bash
-./sync-assets.sh              # rclone copy assets -> r2:barbet-models/assets (checksum + immutable cache header)
+./sync-assets.sh              # rclone copy assets + static/assets -> r2:barbet-models/assets (checksum + immutable cache header)
 ./sync-assets.sh --dry-run    # preview changes; extra flags are passed through to rclone
 ```
 
@@ -185,7 +216,7 @@ Patches applied in `/data/scratch/projects/punim2199/onnx/wasm/hmmer-3.4`:
 Drag a nucleotide genome FASTA onto the drop zone. Everything heavy runs in shared stage workers
 started from `worker.js` (one Prodigal worker per job, persistent HMM worker pools per marker DB, one
 persistent ESM2 ORT worker; `classify-worker.js` for the 30–90 ms classifier), admitted by a
-CPU/memory resource scheduler in `app/engine.js`:
+CPU/memory resource scheduler in `src/lib/engine/engine.js`:
 
 1. **Prodigal** (WASM, in a sub-worker) — `-p single` for complete genomes (≥2 Mb total) or `-p meta`
    for short/fragmented input; built with `-O3 -flto -msimd128` (byte-identical output, ~23 % faster
@@ -280,7 +311,7 @@ entries, 23.8 KB), marker+embedding time fell from 1.42 s to 269 ms and total ru
 Cross-genome HMM search results and Prodigal proteins are still per-genome (HMM runs on 400-protein
 chunks), so only the expensive per-protein ESM embeddings are shared by sequence.
 
-**Model & data cache (IndexedDB).** `cache-store.js` (classic script loaded by `index.html` and the
+**Model & data cache (IndexedDB).** `cache-store.js` (classic script loaded by `src/app.html` and the
 workers) wraps asset fetches in a best-effort IndexedDB cache (`barbet-cache` → `assets`,
 `ASSET_VERSION` prefix, bump it when replacing an asset at the same path). Cached assets:
 classifier ONNX weights actually used (`rank1024_int8.onnx` 73 MB or `nbits4_bs128_asym_acc4.onnx`
@@ -328,7 +359,7 @@ E. coli K-12 (4.6 Mb, 4319 proteins, 64 markers, Chromium on an 8-logical-core M
 Prodigal ~4.5 s + streamed HMMER/ESM ~5.7–6.2 s + classifier 0.1 s = **~10.4 s warm / ~11.3 s cold**
 (previous full-marker DBs with per-sample HMM sub-workers: ~15.4 s cold).
 
-**Server**: run `python3 serve.py 8766` (not `python3 -m http.server`). It adds
+**Server**: serve the build with `python3 serve.py 8766` (not `python3 -m http.server`). It adds
 `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, making the
 page cross-origin isolated so SharedArrayBuffer enables multi-threaded onnxruntime-web
 (`ort.env.wasm.numThreads` = the scheduler's thread budget), plus `Cache-Control: no-cache` for local dev.
@@ -340,6 +371,6 @@ workers (in per-DB pools) instead of `--cpu`.
 
 Marker HMM databases: pressed `bac120-pfam.hmm.h3*` / `bac120-tigrfam.hmm.h3*` filtered from barbet's
 GTDB-Tk release95 marker HMMs (`tests/data/markers/{pfam,tigrfam}/*.hmm`) to the 120 BAC120 stems and
-`hmmpress`-ed with HMMER 3.4; WASM in `wasm-tools/{prodigal,hmmsearch}.{js,wasm}`. Note: filtering
+`hmmpress`-ed with HMMER 3.4; WASM in `static/wasm-tools/{prodigal,hmmsearch}.{js,wasm}`. Note: filtering
 removes non-BAC120 models that previously competed in the best-hit-per-protein step, so results can
 differ slightly from the earlier DBs (E. coli K-12 p 0.8113 → 0.8107, same lineage/counts).
