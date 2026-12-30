@@ -156,7 +156,7 @@ Single-page client-side flow; no back end. Views are driven by the hash (`#/new`
   - **Export dialog** (taxonomy.tsv, top_taxa.tsv, results.json, run_config.json — previews,
     per-file Download, Download all; `?debug=1` exposes `window.__barbetExport` for tests) and
     **Settings & about** (`#/settings`: about text below the header — WASM BarbetWeb note with
-    GitHub + CPG Portal links — full Run settings + auto-saved defaults, Confidence cutoffs,
+    GitHub + CPG Portal links, plus `BarbetWeb on GitHub ↗` repo link — full Run settings + auto-saved defaults, Confidence cutoffs,
     model accuracies + predictable species count + taxonomy rank counts, editable confidence cutoffs, Browser cache
     (models & data + rerun cache + marker embeddings counts/sizes, Clear cache), runtime/tree
     node count, keyboard shortcuts). `run_config.json` includes `taxonomy`, `confidence` cutoffs and `resources`.

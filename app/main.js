@@ -1471,6 +1471,7 @@ function settingsHtml() {
       <button type="button" class="back-link" data-act="back">← Back</button>
       <h1 ${titleAttrs}>Settings &amp; about</h1>
       <p class="about-text">This is <strong>BarbetWeb</strong>, the <strong>WebAssembly (WASM)</strong> version of <a href="https://github.com/houndry/barbet" target="_blank" rel="noopener noreferrer">Barbet</a> that runs compressed Barbet models entirely in your browser. For full models with the best accuracy, use the <a href="https://github.com/houndry/barbet" target="_blank" rel="noopener noreferrer">Barbet CLI tool</a> or run on the <a href="https://portal.cpg.unimelb.edu.au/tools/barbet" target="_blank" rel="noopener noreferrer">CPG Portal</a>.</p>
+      <p class="about-source"><a href="https://github.com/houndry/barbet-web" target="_blank" rel="noopener noreferrer">BarbetWeb on GitHub ↗</a></p>
       <section aria-labelledby="run-settings-title">
         <div class="section-head">
           <h2 id="run-settings-title">Run settings</h2>
