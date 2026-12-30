@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>BarbetWeb — taxonomy classification</title>
+  <meta name="description" content="Browser-based bacterial taxonomy classification. BarbetWeb runs compressed Barbet models — gene prediction, BAC120 marker search, ESM2 embeddings and hierarchical-softmax taxonomy — entirely in your browser with WebAssembly.">
+  <meta name="theme-color" content="#1f1711">
+  <meta name="application-name" content="BarbetWeb">
+  <meta name="apple-mobile-web-app-title" content="BarbetWeb">
+
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="favicon-192x192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="BarbetWeb">
+  <meta property="og:title" content="BarbetWeb — taxonomy classification">
+  <meta property="og:description" content="Browser-based bacterial taxonomy classification. BarbetWeb runs compressed Barbet models — gene prediction, BAC120 marker search, ESM2 embeddings and hierarchical-softmax taxonomy — entirely in your browser with WebAssembly.">
+  <meta property="og:image" content="https://data.barbet.cpg.org.au/assets/barbet-logo.png">
+  <meta property="og:image:alt" content="Barbet logo">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="BarbetWeb — taxonomy classification">
+  <meta name="twitter:description" content="Browser-based bacterial taxonomy classification. BarbetWeb runs compressed Barbet models — gene prediction, BAC120 marker search, ESM2 embeddings and hierarchical-softmax taxonomy — entirely in your browser with WebAssembly.">
+  <meta name="twitter:image" content="https://data.barbet.cpg.org.au/assets/barbet-logo.png">
+  <meta name="twitter:image:alt" content="Barbet logo">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app"></div>
+  <div id="toasts" class="toasts" role="status" aria-live="polite" aria-atomic="false" popover="manual"></div>
+  <noscript>
+    <p class="noscript">BarbetWeb needs JavaScript and WebAssembly enabled. Please enable them and reload.</p>
+  </noscript>
+  <script src="cache-store.js"></script>
+  <script type="module" src="app/main.js"></script>
+</body>
+</html>

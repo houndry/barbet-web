@@ -1,0 +1,9 @@
+node_modules/
+__pycache__/
+.DS_Store
+
+# Model/data assets are hosted in the barbet-models R2 bucket (see cache-store.js ASSET_BASE)
+assets/*.onnx
+assets/*.h3?
+assets/tree.json.gz
+assets/demo_esm.json
