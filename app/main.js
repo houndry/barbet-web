@@ -23,7 +23,7 @@ const STAGES = [
 function autoCpuBudget() {
   return Math.max(1, Math.min(32, Math.trunc((typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 4)));
 }
-const DEFAULT_CONFIG = { markers: 64, repeats: 2, cpuBudget: autoCpuBudget(), model: "nbits4_asym" };
+const DEFAULT_CONFIG = { markers: 64, repeats: 2, cpuBudget: autoCpuBudget(), model: "rank1024_int8" };
 const CONFIG_RANGE = { markers: { min: 32, max: 120 }, repeats: { min: 1, max: 10 }, cpuBudget: { min: 1, max: 32 } };
 const PRESETS = {
   markers: [[32, "Fast"], [64, "Standard"], [96, "Deep"], [120, "Full"]],
@@ -37,6 +37,19 @@ const MODEL_COPY = {
   full_nbits8_asym: { name: "Full 8-bit", size: "469 MB", species: "96.9%", genus: "98.8%", trait: "MatMulNBits 8-bit" },
 };
 const ACCURACY_NOTE = "Accuracy on 1,000 validation genomes";
+
+function modelOptionText(id) {
+  const copy = MODEL_COPY[id];
+  if (!copy) return id;
+  return id === "rank1024_int8" ? `${copy.name} (fast, ${copy.size})` : `${copy.name} (${copy.size})`;
+}
+
+function modelMetaText(id, isDefault) {
+  const copy = MODEL_COPY[id];
+  if (!copy) return "";
+  if (id === "rank1024_int8") return isDefault ? "Default" : "";
+  return `${copy.size} · ${isDefault ? `Default (${copy.trait.toLowerCase()})` : copy.trait}`;
+}
 const TAXONOMY = "r232-nosingletons"; // machine id (export)
 const TAXONOMY_NAME = "GTDB r232 (no singletons)"; // display label
 const GTDB_TREE_URL = "https://gtdb.ecogenomic.org/tree?r=";
@@ -848,13 +861,13 @@ function modelPageHtml() {
       <h1 ${titleAttrs}>Model</h1>
       <div class="model-card-head">
         <div>
-          <h2>${escHtml(copy.name)}</h2>
+          <h2>${escHtml(modelOptionText(id))}</h2>
           <p class="model-id mono">${escHtml(MODELS[id].label)}</p>
         </div>
-        <span class="badge badge-neutral">${escHtml(copy.size)}</span>
+        <span class="badge badge-neutral">${escHtml(copy.trait)}</span>
       </div>
       <dl class="sheet ledger model-panel">
-        <div><dt>Model</dt><dd>${escHtml(copy.name)} <span class="model-id mono">${escHtml(MODELS[id].label)}</span> <span class="help num">${escHtml(copy.size)}</span></dd></div>
+        <div><dt>Model</dt><dd>${escHtml(modelOptionText(id))} <span class="model-id mono">${escHtml(MODELS[id].label)}</span></dd></div>
         <div><dt>Accuracy</dt><dd>Species ${escHtml(copy.species)} · Genus ${escHtml(copy.genus)} <span class="help">${escHtml(ACCURACY_NOTE)}</span></dd></div>
         <div><dt>Taxonomy</dt><dd>${escHtml(TAXONOMY_NAME)}</dd></div>
         <div><dt>Can predict</dt><dd>${escHtml(taxaSummaryText())}</dd></div>
@@ -1296,7 +1309,7 @@ function modelPanelHtml(sample) {
         <span class="section-meta num">${escHtml(MODELS[r.model].label)}</span>
       </div>
       <dl class="sheet ledger model-panel">
-        <div><dt>Model</dt><dd><button type="button" class="model-link" data-act="open-model" data-model="${r.model}">${escHtml(copy.name)}</button> <span class="model-id mono">${escHtml(MODELS[r.model].label)}</span> <span class="help num">${escHtml(copy.size)}</span></dd></div>
+        <div><dt>Model</dt><dd><button type="button" class="model-link" data-act="open-model" data-model="${r.model}">${escHtml(modelOptionText(r.model))}</button> <span class="model-id mono">${escHtml(MODELS[r.model].label)}</span></dd></div>
         <div><dt>Taxonomy</dt><dd>${escHtml(TAXONOMY_NAME)}</dd></div>
         <div><dt>Can predict</dt><dd>${escHtml(taxaSummaryText())}</dd></div>
         <div><dt>Accuracy</dt><dd>Species ${escHtml(copy.species)} · Genus ${escHtml(copy.genus)} <span class="help">${escHtml(ACCURACY_NOTE)}</span></dd></div>
@@ -1843,9 +1856,9 @@ function numberRowHtml(key, title, desc, exactLabel) {
 
 // Compact model select for the Files footer; the full model list lives on the Settings page.
 function modelSelectHtml() {
-  return Object.entries(MODEL_COPY).map(([id, { name, size }]) => {
+  return Object.entries(MODEL_COPY).map(([id]) => {
     const blocked = IS_MOBILE && id !== "rank1024_int8";
-    return `<option value="${id}"${blocked ? " disabled" : ""}>${escHtml(name)} (${escHtml(size)})${blocked ? " — desktop only" : ""}</option>`;
+    return `<option value="${id}"${blocked ? " disabled" : ""}>${escHtml(modelOptionText(id))}${blocked ? " — desktop only" : ""}</option>`;
   }).join("");
 }
 
@@ -1853,12 +1866,13 @@ function modelRowHtml() {
   const defaultModel = state.defaults.model;
   const models = Object.entries(MODEL_COPY).map(([id, { name, size, species, genus, trait }]) => {
     const blocked = IS_MOBILE && id !== "rank1024_int8";
+    const title = id === "rank1024_int8" ? modelOptionText(id) : name;
     return `
     <div class="model-row">
       <label class="model-option${blocked ? " is-disabled" : ""}">
         <input type="radio" name="model" value="${id}" data-config="model" data-fk="model-${id}"${blocked ? " disabled" : ""}>
         <span class="model-body">
-          <span><strong>${escHtml(name)}</strong> <span class="help num" data-model-meta="${id}">${escHtml(size)} · ${id === defaultModel ? `Default (${trait.toLowerCase()})` : escHtml(trait)}</span></span>
+          <span><strong>${escHtml(title)}</strong> <span class="help num" data-model-meta="${id}">${escHtml(modelMetaText(id, id === defaultModel))}</span></span>
           <span class="model-id mono">${escHtml(MODELS[id].label)}</span>
           ${blocked ? `<span class="help">Needs a desktop browser — about 2.3 GB of memory; phones run out of memory</span>` : ""}
         </span>
@@ -1872,7 +1886,7 @@ function modelRowHtml() {
       <div class="run-label"><h3 id="cfg-model-title">Model</h3><span class="badge badge-neutral" id="cfg-model-default">Default ${escHtml(MODEL_COPY[defaultModel].name)}</span></div>
       <div>
         <div class="model-options" role="radiogroup" aria-labelledby="cfg-model-title">${models}</div>
-        <p class="help">The Distilled model is 73 MB and fast; Full 4-bit (233 MB) and Full 8-bit (469 MB) are non-distilled alternative quantisations; Full int8 (436 MB) is the most accurate and fast. All models predict ${escHtml(speciesCanPredictText())} with ${escHtml(TAXONOMY_NAME)}. ${ACCURACY_NOTE}.</p>
+        <p class="help">Default: Distilled (fast, 73 MB). Full 4-bit (233 MB) and Full 8-bit (469 MB) are non-distilled alternative quantisations; Full int8 (436 MB) is the most accurate and fast. All models predict ${escHtml(speciesCanPredictText())} with ${escHtml(TAXONOMY_NAME)}. ${ACCURACY_NOTE}.</p>
       </div>
     </div>`;
 }
@@ -1910,10 +1924,8 @@ function patchConfigure() {
   if (modelBadge) setText(modelBadge, `Default ${MODEL_COPY[state.defaults.model]?.name || ""}`);
   document.querySelectorAll("[data-model-meta]").forEach((meta) => {
     const id = meta.dataset.modelMeta;
-    const copy = MODEL_COPY[id];
-    if (!copy) return;
-    const isDefault = id === state.defaults.model;
-    setText(meta, `${copy.size} · ${isDefault ? `Default (${copy.trait.toLowerCase()})` : copy.trait}`);
+    if (!MODEL_COPY[id]) return;
+    setText(meta, modelMetaText(id, id === state.defaults.model));
   });
   setCpuBudget(clampSetting("cpuBudget", draft.cpuBudget));
   const ri = $("resource-info");

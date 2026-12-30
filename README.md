@@ -17,8 +17,8 @@ ESM2 embedding front-end and the hierarchical-softmax taxonomy decoder.
   `.wasm/.js/.mjs/.css/.json/.svg` + pressed HMM files (prodigal.wasm 11.3 MB → 0.58 MB), immutable
   caching for successful `/assets /ort /wasm-tools` responses only (404s are `no-store`), binds 127.0.0.1
 - `ort/` — onnxruntime-web 1.31.1 CPU-only bundle (`ort.wasm.min.js` + `ort-wasm-simd-threaded.{mjs,wasm}`)
-- `assets/rank1024_int8.onnx` — knowledge-distilled rank-512 low-rank classifier, `MatMulNBits` 8-bit weights (block 32, symmetric) after QAT (73 MB; genus 0.986 / species 0.949 on the 1,000-genome validation sample; automatic model default on phones)
-- `assets/nbits4_bs128_asym_acc4.onnx` — full model, 4-bit `MatMulNBits` (block 128, asymmetric, accuracy_level 4), non-distilled (233 MB; genus 0.985 / species 0.957; **default model on desktop**; desktop only)
+- `assets/rank1024_int8.onnx` — knowledge-distilled rank-512 low-rank classifier, `MatMulNBits` 8-bit weights (block 32, symmetric) after QAT (73 MB; genus 0.986 / species 0.949 on the 1,000-genome validation sample; **default model everywhere**, labeled `Distilled (fast, 73 MB)`; only model on phones)
+- `assets/nbits4_bs128_asym_acc4.onnx` — full model, 4-bit `MatMulNBits` (block 128, asymmetric, accuracy_level 4), non-distilled (233 MB; genus 0.985 / species 0.957; desktop only)
 - `assets/full_dynint8.onnx` — full model, dynamic int8 (`quantize_dynamic`, QInt8 per-channel), non-distilled; most accurate and fast in ORT-web (436 MB; genus 0.995 / species 0.977; desktop only)
 - `assets/nbits8_asym_b64.onnx` — full model, `MatMulNBits` 8-bit asymmetric (block 64, accuracy_level 4), non-distilled (469 MB; genus 0.988 / species 0.969; desktop only; slower than Full int8 in wasm)
 - `assets/esm2_t6_8M_layer6.onnx` — ESM2 t6 8M, layer-6 representations fp32 (30 MB; desktop default — exact parity with the training embeddings, 187 ms per 300-aa / 566 ms per 700-aa sequence at 1 thread)
@@ -74,7 +74,7 @@ Single-page client-side flow; no back end. Views are driven by the hash (`#/new`
   staged rows (name, size, remove; duplicate names get a `(2)` label), rejected files listed inline
   with reasons (protein FASTA, binary/ZIP, empty, broken gzip/bgzip). Once files are staged the sticky
   footer shows the compact run settings (Markers 32–120, CPU 1–32, Model select
-  Distilled/Full 4-bit/Full int8/Full 8-bit — the full models are disabled on phones; Repeats and
+  Distilled (fast, 73 MB)/Full 4-bit/Full int8/Full 8-bit — the full models are disabled on phones; Repeats and
   the other full controls live on the Settings page), an
   `All settings` link to `#/settings`, inline validation hints and the
   primary `Run N genomes` button (starts immediately; no separate Configure screen).
@@ -88,8 +88,8 @@ Single-page client-side flow; no back end. Views are driven by the hash (`#/new`
   CPU budget (presets 2/4/8/16 + exact 1–32 threads shared by all running stages; memory budget
   is derived automatically: ~half reported RAM, floor 4 GB desktop / 2 GB phones), Model (radio list
   with size, species/genus accuracy and a `Model card` link per model) — validation messages instead of silent clamping,
-  `Reset to defaults` (restores built-in values: 120 markers × 2 repeats, Full 4-bit model on
-  desktop / Distilled on phones, auto CPU budget). Every valid change is saved immediately as the
+  `Reset to defaults` (restores built-in values: 64 markers × 2 repeats, Distilled (fast, 73 MB)
+  default on desktop and phones, auto CPU budget). Every valid change is saved immediately as the
   default in this browser (localStorage `barbet.settings.v1`); there is no Save button. The footer
   on Files edits the same settings and also updates the saved defaults. Esc/Back returns to the
   previous view; ⌘/Ctrl+Enter starts the run from Files (or opens Add samples from the workbench).
