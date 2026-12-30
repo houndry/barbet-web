@@ -707,8 +707,9 @@ kbd {
 .dropzone.is-compact .drop-i { width: 22px; height: 22px; margin: 0; }
 .dropzone.is-compact strong { font-size: var(--t-md); }
 .intake-note { max-width: 78ch; margin-inline: auto; color: var(--ink-2); font-size: var(--t-sm); line-height: 1.5; text-align: center; }
-.intake-note a { color: var(--accent-deep); text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 2px; }
-.intake-note a:hover { text-decoration-color: currentColor; }
+.intake-note a, .about-text a { color: var(--accent-deep); text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 2px; }
+.intake-note a:hover, .about-text a:hover { text-decoration-color: currentColor; }
+.about-text { max-width: 78ch; margin: var(--s2) 0 0; color: var(--ink-2); font-size: var(--t-sm); line-height: 1.5; }
 
 .rejected { padding: var(--s2) var(--s4); border: 1px solid var(--danger-rule); border-radius: var(--r-surface); background: var(--danger-tint); color: var(--danger); font-size: var(--t-sm); overflow-wrap: anywhere; }
 .rejected li { padding: 3px 0; }
