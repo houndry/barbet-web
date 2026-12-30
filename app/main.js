@@ -2,8 +2,8 @@
 // results pane, Export dialog and Settings (full run settings + about). Engine and taxonomy-flow
 // modules are kept separate; this module owns only the UI shell.
 
-import { MODELS, IS_MOBILE, SAMPLE_SEED, setCpuBudget, resourceBudget, runSample, isNucleotideFasta, loadTree, clearRuntimeCache } from "./engine.js";
-import { setFlowTree, renderSampleFlow } from "./flow.js";
+import { MODELS, IS_MOBILE, SAMPLE_SEED, setCpuBudget, resourceBudget, runSample, isNucleotideFasta, loadTree, clearRuntimeCache } from "./engine.js?v=__BUILD_VERSION__";
+import { setFlowTree, renderSampleFlow } from "./flow.js?v=__BUILD_VERSION__";
 
 const RANK_NAMES = ["Domain", "Phylum", "Class", "Order", "Family", "Genus", "Species"];
 // `downloadTitle` / the "Downloading…" label apply while the stage's own asset is streaming in

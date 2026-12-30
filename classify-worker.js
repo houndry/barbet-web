@@ -2,8 +2,9 @@
 // Keeps multi-second classifier inference off the main thread and isolates ORT's wasm heap, so a failed
 // or out-of-memory runtime is replaced simply by terminating this worker (see app/engine.js).
 
-importScripts("wasm-shim.js");
-importScripts("cache-store.js");
+const BUILD_VERSION = new URL(self.location.href).searchParams.get("v") || "__BUILD_VERSION__";
+importScripts("wasm-shim.js?v=" + encodeURIComponent(BUILD_VERSION));
+importScripts("cache-store.js?v=" + encodeURIComponent(BUILD_VERSION));
 
 const ORT_BASE = new URL("ort/", self.location.href).href;
 let _ort = null;

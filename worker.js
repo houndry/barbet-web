@@ -5,8 +5,9 @@
 //   esm        — esmInit / esmEmbed for ESM2 t6 int8 embeddings (one persistent worker)
 // The engine's resource scheduler decides how many Prodigal jobs and which HMM/ESM jobs run at once.
 
-importScripts("wasm-shim.js");
-importScripts("cache-store.js");
+const BUILD_VERSION = new URL(self.location.href).searchParams.get("v") || "__BUILD_VERSION__";
+importScripts("wasm-shim.js?v=" + encodeURIComponent(BUILD_VERSION));
+importScripts("cache-store.js?v=" + encodeURIComponent(BUILD_VERSION));
 
 const WASM_BASE = new URL("wasm-tools/", self.location.href).href;
 const ASSET_BASE = globalThis.BarbetCache.assetBase;

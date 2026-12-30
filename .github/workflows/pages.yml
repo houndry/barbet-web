@@ -27,6 +27,11 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v6
 
+      - name: Stamp cache-busting build version
+        run: |
+          VERSION="${GITHUB_SHA::12}"
+          sed -i "s/__BUILD_VERSION__/${VERSION}/g" index.html app/main.js app/engine.js worker.js classify-worker.js
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
