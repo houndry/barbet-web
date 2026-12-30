@@ -34,21 +34,18 @@ const MODEL_COPY = {
   rank1024_int8: { name: "Distilled", size: "73 MB", species: "94.9%", genus: "98.6%", trait: "Fast" },
   nbits4_asym: { name: "Full 4-bit", size: "233 MB", species: "95.7%", genus: "98.5%", trait: "More accurate" },
   full_dynint8: { name: "Full int8", size: "436 MB", species: "97.7%", genus: "99.5%", trait: "Most accurate" },
-  full_nbits8_asym: { name: "Full 8-bit", size: "469 MB", species: "96.9%", genus: "98.8%", trait: "MatMulNBits 8-bit" },
+  full_nbits8_asym: { name: "Full 8-bit", size: "469 MB", species: "96.9%", genus: "98.8%", trait: "Higher accuracy" },
 };
 const ACCURACY_NOTE = "Accuracy on 1,000 validation genomes";
 
 function modelOptionText(id) {
   const copy = MODEL_COPY[id];
   if (!copy) return id;
-  return id === "rank1024_int8" ? `${copy.name} (fast, ${copy.size})` : `${copy.name} (${copy.size})`;
+  return `${copy.name} (${copy.trait.toLowerCase()}, ${copy.size})`;
 }
 
 function modelMetaText(id, isDefault) {
-  const copy = MODEL_COPY[id];
-  if (!copy) return "";
-  if (id === "rank1024_int8") return isDefault ? "Default" : "";
-  return `${copy.size} · ${isDefault ? `Default (${copy.trait.toLowerCase()})` : copy.trait}`;
+  return MODEL_COPY[id] && isDefault ? "Default" : "";
 }
 const TAXONOMY = "r232-nosingletons"; // machine id (export)
 const TAXONOMY_NAME = "GTDB r232 (no singletons)"; // display label
@@ -1866,7 +1863,7 @@ function modelRowHtml() {
   const defaultModel = state.defaults.model;
   const models = Object.entries(MODEL_COPY).map(([id, { name, size, species, genus, trait }]) => {
     const blocked = IS_MOBILE && id !== "rank1024_int8";
-    const title = id === "rank1024_int8" ? modelOptionText(id) : name;
+    const title = modelOptionText(id);
     return `
     <div class="model-row">
       <label class="model-option${blocked ? " is-disabled" : ""}">
@@ -1886,7 +1883,7 @@ function modelRowHtml() {
       <div class="run-label"><h3 id="cfg-model-title">Model</h3><span class="badge badge-neutral" id="cfg-model-default">Default ${escHtml(MODEL_COPY[defaultModel].name)}</span></div>
       <div>
         <div class="model-options" role="radiogroup" aria-labelledby="cfg-model-title">${models}</div>
-        <p class="help">Default: Distilled (fast, 73 MB). Full 4-bit (233 MB) and Full 8-bit (469 MB) are non-distilled alternative quantisations; Full int8 (436 MB) is the most accurate and fast. All models predict ${escHtml(speciesCanPredictText())} with ${escHtml(TAXONOMY_NAME)}. ${ACCURACY_NOTE}.</p>
+        <p class="help">Default: Distilled (fast, 73 MB). Alternatives: Full 4-bit (more accurate, 233 MB), Full 8-bit (higher accuracy, 469 MB) and Full int8 (most accurate, 436 MB). All models predict ${escHtml(speciesCanPredictText())} with ${escHtml(TAXONOMY_NAME)}. ${ACCURACY_NOTE}.</p>
       </div>
     </div>`;
 }
