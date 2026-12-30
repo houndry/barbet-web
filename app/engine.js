@@ -221,7 +221,10 @@ async function classifyStacks(x, shape, modelName, emit = () => {}) {
     // signals the session is ready. A cached/loaded model goes straight to classifying, including
     // while waiting for the classifier lock behind another sample.
     const modelUrl = new URL(MODELS[modelName].file, document.baseURI).href;
-    const needsDownload = !_classifierLoaded.has(modelName) && !(await assetCached(modelUrl));
+    const sessionLoaded = _classifierLoaded.has(modelName);
+    const weightsCached = !sessionLoaded && await assetCached(modelUrl);
+    const cacheLevel = sessionLoaded ? "memory" : weightsCached ? "indexeddb" : "network";
+    const needsDownload = cacheLevel === "network";
     let announced = false;
     const announceClassify = () => {
       if (announced) return;
@@ -232,7 +235,7 @@ async function classifyStacks(x, shape, modelName, emit = () => {}) {
     else announceClassify();
     const grant = await scheduler.acquire({ cpu: threads, locks: ["classifier"] });
     try {
-      return await classifyOnce(x, shape, modelName, threads, {
+      const result = await classifyOnce(x, shape, modelName, threads, {
         onDownload: (p) => {
           const mb = (n) => (n / (1024 * 1024)).toFixed(1);
           emit("classify", p.total
@@ -241,6 +244,7 @@ async function classifyStacks(x, shape, modelName, emit = () => {}) {
         },
         onSession: announceClassify,
       });
+      return { ...result, cacheLevel };
     } finally { grant.release(); }
   };
   try {
@@ -673,6 +677,7 @@ class EsmStage {
     this.queue = [];
     this.active = 0;
     this.lastLoadMs = 0;
+    this.lastLoadCache = "not loaded";
   }
   desiredThreads() { return stageThreadsFor(); }
   currentThreads() { return this.slots.length ? this.slots[0].threads : this.desiredThreads(); }
@@ -709,6 +714,7 @@ class EsmStage {
               { preload: true, loaded: prog.loaded, total: prog.total, frac });
           });
           this.lastLoadMs = Math.round((r && r.loadMs) || 0);
+          this.lastLoadCache = (r && r.cache) || "unknown";
         } finally { grant.release(); }
       })();
       slot.ready = p;
@@ -752,6 +758,7 @@ class EsmStage {
         const r = await slot.worker.call("esmEmbed", { seq: job.seq });
         rememberSequenceEmbedding(job.seq, r.v);
         persistSequenceEmbedding(job.seq, r.v);
+        if (job.cacheStats) job.cacheStats.computed++;
         job.resolve(r.v);
       } catch (err) {
         job.reject(err);
@@ -765,15 +772,21 @@ class EsmStage {
       if (this.slots.includes(slot)) this._dispatch();
     }
   }
-  embed(seq, emit) {
+  embed(seq, emit, cacheStats = null) {
     const mem = lookupSequenceEmbeddingMemory(seq);
-    if (mem) return Promise.resolve(mem);
+    if (mem) {
+      if (cacheStats) cacheStats.memoryHits++;
+      return Promise.resolve(mem);
+    }
     return (async () => {
       const stored = await cachedSequenceEmbedding(seq);
-      if (stored) return stored;
+      if (stored) {
+        if (cacheStats) cacheStats.idbHits++;
+        return stored;
+      }
       return new Promise((resolve, reject) => {
         this.reconfigureIfIdle();
-        this.queue.push({ seq, resolve, reject, emit });
+        this.queue.push({ seq, resolve, reject, emit, cacheStats });
         this._dispatch();
         // Note: seqs are embedded one sequence per job (batching reverted: end-to-end gain was small
         // and dynamic int8 scaling shifted probabilities vs the single-sequence path).
@@ -849,6 +862,11 @@ async function runPipelineStages({ genomeText, targetMarkers, chunkSize = 400, s
   let prots;
   let prodMode;
   const cachedProts = Array.isArray(memo.prots) && memo.prots.length > 0 && memo.prodigalMode;
+  const esmWasReady = esmStage.slots.some((slot) => Boolean(slot.ready));
+  const cacheStats = { memoryHits: 0, idbHits: 0, computed: 0 };
+  let chunksReused = 0;
+  let chunksComputed = 0;
+  let embeddingsMemo = 0;
 
   let preloadPromise = null;
   let preloadErr = null;
@@ -880,6 +898,7 @@ async function runPipelineStages({ genomeText, targetMarkers, chunkSize = 400, s
     await preloadPromise;
     if (preloadErr) throw preloadErr;
     timings.esmLoadMs = Math.round(esmStage.lastLoadMs || 0);
+    timings.esmLoadCache = esmWasReady ? "memory" : (esmStage.lastLoadCache || "unknown");
     memo.prots = [...prots.entries()];
     memo.prodigalMode = prodMode;
     memo.chunksFound = [];
@@ -921,12 +940,24 @@ async function runPipelineStages({ genomeText, targetMarkers, chunkSize = 400, s
     timings.esmThreads = esmStage.currentThreads();
     const meanLen = Math.round(embeddings.reduce((s, e) => s + e.len, 0) / embeddings.length);
     emit("hmm", `Finding markers: finished — ${embeddings.length} marker embeddings from ${markersFound} families after ${scanned}/${prots.size} proteins in ${timings.streamMs} ms`);
+    const cache = {
+      geneMemoHit: cachedProts,
+      geneMemoSource: "fresh",
+      chunksReused,
+      chunksComputed,
+      embeddingsMemo,
+      embeddingsSequenceMemory: cacheStats.memoryHits,
+      embeddingsSequenceIdb: cacheStats.idbHits,
+      embeddingsComputed: cacheStats.computed,
+      hits: (cachedProts ? 1 : 0) + chunksReused + embeddingsMemo + cacheStats.memoryHits + cacheStats.idbHits,
+      lookups: 1 + chunksScanned + embeddings.length,
+    };
     return {
       emb, embCount: embeddings.length,
       proteins: prots.size, prodigalMode: prodMode,
       markersFound, markersEmbedded: embeddings.length,
       chunksScanned, chunksTotal: chunks.length, proteinsScanned: scanned,
-      meanLen, targetMarkers, timings,
+      meanLen, targetMarkers, timings, cache,
     };
   };
 
@@ -941,8 +972,10 @@ async function runPipelineStages({ genomeText, targetMarkers, chunkSize = 400, s
     const embedNext = async () => {
       const m = queue.shift();
       let e = memo.embeddings.get(m.stem);
-      if (!e) {
-        const v = await esmStage.embed(m.seq, emit);
+      if (e) {
+        embeddingsMemo++;
+      } else {
+        const v = await esmStage.embed(m.seq, emit, cacheStats);
         e = { v, len: m.seq.length };
         memo.embeddings.set(m.stem, e);
       }
@@ -957,6 +990,7 @@ async function runPipelineStages({ genomeText, targetMarkers, chunkSize = 400, s
       const found = await pending;
       scanned += chunks[k].length;
       chunksScanned++;
+      chunksComputed++;
       const unique = [];
       for (const f of found) {
         if (!foundStems.has(f.stem)) { foundStems.add(f.stem); queue.push(f); unique.push(f); }
@@ -996,8 +1030,10 @@ async function runPipelineStages({ genomeText, targetMarkers, chunkSize = 400, s
     if (mayNeedScan) inits.push(hmmPfam.init(emit), hmmTigr.init(emit));
     await Promise.all(inits);
     timings.esmLoadMs = Math.round(esmStage.lastLoadMs || 0);
+    timings.esmLoadCache = esmWasReady ? "memory" : (esmStage.lastLoadCache || "unknown");
   } else {
     timings.esmLoadMs = 0;
+    timings.esmLoadCache = esmWasReady ? "memory" : "not loaded";
   }
 
   const foundStems = new Set();
@@ -1015,6 +1051,7 @@ async function runPipelineStages({ genomeText, targetMarkers, chunkSize = 400, s
     let found;
     if (k < markersByChunk.length) {
       found = markersByChunk[k] || [];
+      chunksReused++;
     } else {
       found = await searchChunk(chunks[k], foundStems);
       const unique = [];
@@ -1023,6 +1060,7 @@ async function runPipelineStages({ genomeText, targetMarkers, chunkSize = 400, s
       }
       found = unique;
       markersByChunk[k] = found;
+      chunksComputed++;
     }
     for (const m of found) usedMarkers.push(m);
     chunksScanned = k + 1;
@@ -1037,8 +1075,9 @@ async function runPipelineStages({ genomeText, targetMarkers, chunkSize = 400, s
     let e = embCache.get(m.stem);
     if (e) {
       reused++;
+      embeddingsMemo++;
     } else {
-      const v = await esmStage.embed(m.seq, emit);
+      const v = await esmStage.embed(m.seq, emit, cacheStats);
       e = { v, len: m.seq.length };
       embCache.set(m.stem, e);
     }
@@ -1194,7 +1233,7 @@ export async function runSample({ genomeText, fileName, markers = 120, repeats =
   // classifyStacks reports the classify (or, on a cache miss, model-download) stage itself: the
   // classifier worker stays alive between samples (cached ORT session); it is only replaced when a
   // classification fails, so phones do not reload the model for every file.
-  const { logits, dims, ms } = await classifyStacks(x, [nStacks, 32, 320], model, emit);
+  const { logits, dims, ms, cacheLevel = "unknown" } = await classifyStacks(x, [nStacks, 32, 320], model, emit);
 
   const stackDecs = [];
   for (let g = 0; g < nStacks; g++) {
@@ -1236,12 +1275,18 @@ export async function runSample({ genomeText, fileName, markers = 120, repeats =
     chunksTotal: r.chunksTotal,
     prodigalMode: r.prodigalMode,
     meanLen: r.meanLen,
+    cache: {
+      ...(r.cache || {}),
+      classifierCache: cacheLevel,
+      esmModelCache: r.timings.esmLoadCache || "not loaded",
+    },
     timings: {
       prodigalMs: r.timings.prodigalMs,
       prodigalCached: r.timings.prodigalCached === true,
       streamMs: r.timings.streamMs,
       classifierMs: Math.round(ms),
       esmLoadMs: r.timings.esmLoadMs,
+      esmLoadCache: r.timings.esmLoadCache || "not loaded",
       esmThreads: r.timings.esmThreads,
       cpuBudget: scheduler.cpuLimit,
       totalMs,

@@ -49,19 +49,24 @@ function loadOrt(threads) {
 const _esmSessions = new Map();
 async function getEsmSession(modelUrl, threads, onProgress) {
   const key = modelUrl + "|" + (threads || "auto");
-  if (!_esmSessions.has(key)) {
-    _esmSessions.set(key, (async () => {
-      const ort = loadOrt(threads);
-      const t0 = performance.now();
-      const buf = new Uint8Array(await (await fetchOk(new URL(modelUrl, self.location.href).href, onProgress)).arrayBuffer());
-      const sess = await ort.InferenceSession.create(buf, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
-      const alphabet = (await (await fetchOk(ASSET_BASE + "demo_esm.json")).json()).alphabet;
-      return { sess, alphabet, loadMs: Math.round(performance.now() - t0) };
-    })());
-    // Never cache a failed load: the next sample would fail forever with the same rejection.
-    _esmSessions.get(key).catch(() => { _esmSessions.delete(key); });
+  if (_esmSessions.has(key)) {
+    const s = await _esmSessions.get(key);
+    return { ...s, cache: "memory" };
   }
-  return _esmSessions.get(key);
+  const p = (async () => {
+    const ort = loadOrt(threads);
+    const t0 = performance.now();
+    const resp = await fetchOk(new URL(modelUrl, self.location.href).href, onProgress);
+    const cache = resp.headers.get("X-Barbet-Cache") === "hit" ? "indexeddb" : "network";
+    const buf = new Uint8Array(await resp.arrayBuffer());
+    const sess = await ort.InferenceSession.create(buf, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+    const alphabet = (await (await fetchOk(ASSET_BASE + "demo_esm.json")).json()).alphabet;
+    return { sess, alphabet, loadMs: Math.round(performance.now() - t0), cache };
+  })();
+  _esmSessions.set(key, p);
+  // Never cache a failed load: the next sample would fail forever with the same rejection.
+  p.catch(() => { if (_esmSessions.get(key) === p) _esmSessions.delete(key); });
+  return p;
 }
 
 
@@ -69,7 +74,7 @@ let _esm = null;
 async function esmInit(modelUrl, threads, onProgress) {
   const s = await getEsmSession(modelUrl, threads, onProgress);
   _esm = { sess: s.sess, alphabet: s.alphabet };
-  return { loadMs: s.loadMs };
+  return { loadMs: s.loadMs, cache: s.cache || "memory" };
 }
 
 

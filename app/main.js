@@ -1293,7 +1293,40 @@ function resultHtml(sample) {
         ${kpiHtml("Model load", formatMs(t.esmLoadMs), "embedding model")}
         ${kpiHtml("Mean marker length", `${formatInt(Math.round(r.meanLen))} aa`)}
       </div>
+      ${cacheStripHtml(r)}
     </section>`;
+}
+
+function cacheStripHtml(r) {
+  const c = r.cache;
+  if (!c) return "";
+  const hits = c.hits ?? 0;
+  const lookups = c.lookups ?? 0;
+  const pct = lookups ? Math.round((hits / lookups) * 100) : 0;
+  const sourceLabels = { memory: "memory", indexeddb: "IndexedDB", fresh: "fresh run" };
+  const source = sourceLabels[c.geneMemoSource] || c.geneMemoSource || "fresh run";
+  const gene = c.geneMemoHit ? `hit · genome memo (${source})` : "computed";
+  const chunks = `${c.chunksReused ?? 0}/${r.chunksScanned} memo reused`;
+  const embMemo = c.embeddingsMemo ?? 0;
+  const embMem = c.embeddingsSequenceMemory ?? 0;
+  const embDb = c.embeddingsSequenceIdb ?? 0;
+  const embComputed = c.embeddingsComputed ?? 0;
+  const embHits = embMemo + embMem + embDb;
+  const embDetail = `${embMemo} memo · ${embMem} memory · ${embDb} IndexedDB · ${embComputed} computed`;
+  const classifierLabels = { memory: "memory session", indexeddb: "IndexedDB weights", network: "downloaded" };
+  const esmLabels = { memory: "memory", indexeddb: "IndexedDB", network: "downloaded", "not loaded": "not loaded" };
+  const classifier = classifierLabels[c.classifierCache] || c.classifierCache || "—";
+  const esm = esmLabels[c.esmModelCache] || c.esmModelCache || "—";
+  const chip = (label, value, detail, title) =>
+    `<span class="cache-chip"${title ? ` title="${escHtml(title)}"` : ""}><span class="cache-chip-label">${escHtml(label)}</span> <strong>${escHtml(value)}</strong>${detail ? ` <span class="cache-chip-detail">${escHtml(detail)}</span>` : ""}</span>`;
+  return `<div class="cache-strip" role="group" aria-label="Cache hits by level">
+    ${chip("Cache hits", `${hits}/${lookups}`, `(${pct}%)`, "Cache lookups: gene prediction (1), marker search chunks, marker embeddings")}
+    ${chip("Gene prediction", gene, "", "Genome pipeline memo: predicted proteins reused before Prodigal")}
+    ${chip("Marker chunks", chunks, `${c.chunksComputed ?? 0} newly scanned`, "HMM marker-search chunks reused from the genome memo vs newly scanned")}
+    ${chip("Embeddings", `${embHits}/${r.markersEmbedded} hits`, embDetail, "Marker embeddings reused from the genome memo, memory LRU, IndexedDB sequence cache or computed with ESM")}
+    ${chip("Classifier", classifier, "", "Classifier weights: worker session in memory, IndexedDB cache, or network download")}
+    ${chip("ESM model", esm, "", "Embedding model: worker session in memory, IndexedDB cache, network download, or not loaded for a fully cached run")}
+  </div>`;
 }
 
 function modelPanelHtml(sample) {
@@ -2101,13 +2134,14 @@ function startRun() {
   if (!canRun()) return;
   const config = draftConfig();
   const busy = state.samples.some(isActive);
-  const added = state.intake.files.map(({ file, name, displayName, size, cache: stagedCache, genomeKey: stagedKey, sequenceKey: stagedSeqKey }) => ({
+  const added = state.intake.files.map(({ file, name, displayName, size, cache: stagedCache, cacheSource: stagedCacheSource, genomeKey: stagedKey, sequenceKey: stagedSeqKey }) => ({
     id: state.nextSampleId++,
     fileName: name,
     displayName,
     size,
     file, // kept for Rerun
     cache: stagedCache || {}, // memoized gene predictions, marker hits and embeddings
+    cacheSource: stagedCacheSource || null,
     genomeKey: stagedKey || null,
     sequenceKey: stagedSeqKey || null,
     ...config,
@@ -2143,6 +2177,7 @@ function rerunSample(id) {
     displayName: sample.displayName,
     size: sample.size,
     cache: sample.cache || {},
+    cacheSource: sample.cache?.prots?.length ? "memory" : null,
     genomeKey: sample.genomeKey || null,
     sequenceKey: sample.sequenceKey || null,
   });
@@ -2340,7 +2375,14 @@ async function processSample(sample) {
   if (!sample.sequenceKey) sample.sequenceKey = await sequenceKeyForGenome(text);
   if (!sample.cache?.prots?.length && !sample.cache?.chunksFound?.length) {
     const saved = await loadPersistedPipeline(sample.genomeKey);
-    if (saved) sample.cache = saved;
+    if (saved) {
+      sample.cache = saved;
+      sample.cacheSource = "indexeddb";
+    } else if (!sample.cacheSource) {
+      sample.cacheSource = "fresh";
+    }
+  } else if (!sample.cacheSource) {
+    sample.cacheSource = "memory";
   }
 
   sample.progressMsg = "Starting pipeline…";
@@ -2357,6 +2399,9 @@ async function processSample(sample) {
       },
       (ev) => onProgress(sample, ev)
     );
+    if (sample.result && sample.result.cache) {
+      sample.result.cache.geneMemoSource = sample.cacheSource || "fresh";
+    }
   } catch (err) {
     failSample(sample, errorMessage(err));
     void persistPipelineCache(sample);
@@ -2624,6 +2669,7 @@ function resultsJson() {
       chunksTotal: r.chunksTotal,
       prodigalMode: r.prodigalMode,
       meanLen: r.meanLen,
+      cache: r.cache || {},
       timings: r.timings || {},
     };
   });
@@ -2648,7 +2694,7 @@ const EXPORT_KINDS = {
   },
   results: {
     filename: "results.json", mime: JSON_MIME, build: resultsJson,
-    desc: "Full results per sample: lineage, cumulative probabilities, top taxa, per-stack predictions and timings.",
+    desc: "Full results per sample: lineage, cumulative probabilities, top taxa, per-stack predictions, cache hit metrics and timings.",
   },
   config: {
     filename: "run_config.json", mime: JSON_MIME, build: configJson,

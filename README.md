@@ -135,7 +135,11 @@ Single-page client-side flow; no back end. Views are driven by the hash (`#/new`
     breadcrumb, key stat tiles (Taxonomy first; Model and Stacks moved to the Model panel at the
     bottom with accuracy, taxonomy release, predictable rank counts — 57,613 species / 13,847
     genera … — and stack details) + Run details section (chunks, gene prediction, marker
-    finding + embedding, classification, model load, mean marker length), taxonomy flow with hover
+    finding + embedding, classification, model load, mean marker length + a **cache metrics strip**
+    (total cache hits/lookups and %, gene-prediction genome memo hit vs computed with memory/IndexedDB
+    source, marker chunks reused vs newly scanned, embedding hits by level: genome memo / memory LRU /
+    IndexedDB sequence cache / ESM computed, classifier cache level memory/IndexedDB/download, ESM
+    model cache level), taxonomy flow with hover
     tracing (upstream lineage + downstream descendants highlighted, readout line below) and
     "Largest taxa per rank" slider — initial render scrolls the host to the right edge so the species
     call is visible on narrow screens — per-stack predictions; `Rerun` (puts the sample file back on
