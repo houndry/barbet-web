@@ -43,6 +43,14 @@ python3 serve.py 8766        # COOP/COEP headers required for threaded wasm
 # open http://127.0.0.1:8766/
 ```
 
+## GitHub Pages
+Pushes to `main` deploy the tracked static site via `.github/workflows/pages.yml` to
+**https://houndry.github.io/barbet-web/** (also runnable manually with `workflow_dispatch`).
+GitHub Pages cannot send COOP/COEP headers, so the app falls back to single-threaded wasm there.
+Model/data assets stay on the `barbet-models` R2 bucket, so the bucket's CORS allowed origins must
+include **`https://houndry.github.io`** (and any custom Pages domain) or browser fetches of
+`https://data.barbet.cpg.org.au/assets/...` are blocked.
+
 Model/data assets (classifier + ESM2 ONNX weights, pressed BAC120 marker HMM DBs, `tree.json.gz`,
 `demo_esm.json`) are served from the `barbet-models` Cloudflare R2 bucket behind the custom domain
 `https://data.barbet.cpg.org.au/assets/` (`ASSET_BASE` in `cache-store.js`). To run against the local
