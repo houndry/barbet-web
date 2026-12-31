@@ -1,11 +1,11 @@
 <script>
+  import { cacheKpis } from "../../cache-metrics.js";
   import { CONFIDENCE_LONG_LABEL, confidenceReasons } from "../../confidence.js";
   import { formatInt, formatMs, formatP, gtdbUrl, lastPath, plural, taxonName } from "../../format.js";
   import { TAXONOMY_NAME } from "../../models.js";
   import { app, confidenceOf, speciesCanPredictText } from "../../state/app.svelte.js";
   import { RANK_NAMES } from "../../taxonomy.js";
   import Kpi from "../Kpi.svelte";
-  import CacheStrip from "./CacheStrip.svelte";
   import ModelPanel from "./ModelPanel.svelte";
   import TaxonomyFlow from "./TaxonomyFlow.svelte";
 
@@ -73,6 +73,8 @@
     <Kpi label="Classifying" value={formatMs(t.classifierMs)} sub="all stacks" />
     <Kpi label="Model load" value={formatMs(t.esmLoadMs)} sub="embedding model" />
     <Kpi label="Mean marker length" value="{formatInt(Math.round(r.meanLen))} aa" />
+    {#each cacheKpis(r) as k}
+      <Kpi label={k.label} value={k.value} sub={k.sub} title={k.title} />
+    {/each}
   </div>
-  <CacheStrip result={r} />
 </section>
