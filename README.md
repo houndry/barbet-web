@@ -29,7 +29,6 @@ public asset host and are cached in the browser for fast repeat runs and reruns.
 | **Distilled (fast, 73 MB)** *(default)* | 73 MB | 94.9% | 98.6% | 98.4% | All devices, including phones |
 | Full 4-bit (more accurate, 233 MB) | 233 MB | 95.7% | 98.5% | 99.0% | Desktop only |
 | Full int8 (most accurate, 436 MB) | 436 MB | 97.7% | 99.5% | 99.4% | Desktop only |
-| Full 8-bit (higher accuracy, 469 MB) | 469 MB | 96.9% | 98.8% | 99.0% | Desktop only |
 
 All models use the **GTDB r232 (no singletons)** taxonomy and can predict **57,613 species**
 across 13,847 genera, 3,313 families, 1,340 orders, 395 classes and 127 phyla. Accuracies are on

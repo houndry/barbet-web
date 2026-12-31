@@ -34,12 +34,6 @@ export const MODELS = {
     sizeText: "dyn int8 (436 MB)",
     acc: "genus 0.995 / species 0.977 / high-conf greedy 0.994 on 1000 valid genomes",
   },
-  full_nbits8_asym: {
-    file: ASSET_BASE + "nbits8_asym_b64.onnx",
-    label: "nbits8 bs64 asym",
-    sizeText: "nbits8 asym b64 (469 MB)",
-    acc: "genus 0.988 / species 0.969 / high-conf greedy 0.990 on 1000 valid genomes",
-  },
 };
 
 // Fixed seed for every random choice (protein shuffle in the pipeline worker, marker stacks here):
@@ -394,7 +388,7 @@ function cleanWorkerError(text) {
 
 // Estimated wasm heaps (MB) from WebKit/WKWebView iPhone-UA high-water marks (see README).
 const STAGE_MEM_MB = { prodigal: 500, hmmPfam: 80, hmmTigr: 80, esm: 650 };
-const MODEL_MEM_MB = { rank1024_int8: 350, nbits4_asym: 2300, full_dynint8: 2300, full_nbits8_asym: 2300 };
+const MODEL_MEM_MB = { rank1024_int8: 350, nbits4_asym: 2300, full_dynint8: 2300 };
 // ESM2 t6 layer-6 embedding models are defined in EMBEDDING_MODELS above; the settings choose one
 // per run (desktop defaults to fp32 for exact training parity, phones default to 7.9 MB int8).
 

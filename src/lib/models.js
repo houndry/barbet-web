@@ -39,7 +39,6 @@ export const MODEL_COPY = {
   rank1024_int8: { name: "Distilled", size: "73 MB", species: "94.9%", genus: "98.6%", highConf: "98.4%", trait: "Fast" },
   nbits4_asym: { name: "Full 4-bit", size: "233 MB", species: "95.7%", genus: "98.5%", highConf: "99.0%", trait: "More accurate" },
   full_dynint8: { name: "Full int8", size: "436 MB", species: "97.7%", genus: "99.5%", highConf: "99.4%", trait: "Most accurate" },
-  full_nbits8_asym: { name: "Full 8-bit", size: "469 MB", species: "96.9%", genus: "98.8%", highConf: "99.0%", trait: "Higher accuracy" },
 };
 export const ACCURACY_NOTE = "Accuracy on 1,000 validation genomes";
 export const HIGH_CONF_NOTE = "High-conf greedy: top-1 species accuracy on calls labelled High confidence at the default cutoffs (p ≥ 0.70, ≥ 32 markers, stack agreement ≥ 0.75 with 2+ stacks)";

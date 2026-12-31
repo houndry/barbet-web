@@ -45,7 +45,6 @@ The remaining `assets/` files are the local, gitignored mirror of the R2 bucket.
 - `assets/rank1024_int8.onnx` — knowledge-distilled rank-512 low-rank classifier, `MatMulNBits` 8-bit weights (block 32, symmetric) after QAT (73 MB; genus 0.986 / species 0.949 / high-conf greedy 0.984 on the 1,000-genome validation sample; **default model everywhere**, labeled `Distilled (fast, 73 MB)`; only model on phones)
 - `assets/nbits4_bs128_asym_acc4.onnx` — full model, 4-bit `MatMulNBits` (block 128, asymmetric, accuracy_level 4), non-distilled (233 MB; genus 0.985 / species 0.957 / high-conf greedy 0.990; desktop only), labeled `Full 4-bit (more accurate, 233 MB)`
 - `assets/full_dynint8.onnx` — full model, dynamic int8 (`quantize_dynamic`, QInt8 per-channel), non-distilled; most accurate and fast in ORT-web (436 MB; genus 0.995 / species 0.977 / high-conf greedy 0.994; desktop only), labeled `Full int8 (most accurate, 436 MB)`
-- `assets/nbits8_asym_b64.onnx` — full model, `MatMulNBits` 8-bit asymmetric (block 64, accuracy_level 4), non-distilled (469 MB; genus 0.988 / species 0.969 / high-conf greedy 0.990; desktop only; slower than Full int8 in wasm), labeled `Full 8-bit (higher accuracy, 469 MB)`
 - `assets/esm2_t6_8M_layer6.onnx` — ESM2 t6 8M, layer-6 representations fp32 (30 MB; desktop default — exact parity with the training embeddings, 187 ms per 300-aa / 566 ms per 700-aa sequence at 1 thread); selectable as `esm_fp32`
 - `assets/esm2_t6_8M_layer6_int8.onnx` — ESM2 t6 8M, layer-6 representations dynamic int8 (7.9 MB; phone default; pooled embedding vs fp32 max abs diff 0.056, cosine 0.9991–0.9995); selectable as `esm_int8`
 - `assets/bac120-pfam.hmm.h3*`, `assets/bac120-tigrfam.hmm.h3*` — pressed BAC120 marker HMM databases
@@ -109,7 +108,7 @@ Single-page client-side flow; no back end. Views are driven by the hash (`#/new`
   staged rows (name, size, remove; duplicate names get a `(2)` label), rejected files listed inline
   with reasons (protein FASTA, binary/ZIP, empty, broken gzip/bgzip). Once files are staged the sticky
   footer shows the compact run settings (Markers 32–120, CPU 1–32, Model select
-  Distilled (fast, 73 MB)/Full 4-bit (more accurate, 233 MB)/Full int8 (most accurate, 436 MB)/Full 8-bit (higher accuracy, 469 MB) — the full models are disabled on phones; Repeats and
+  Distilled (fast, 73 MB)/Full 4-bit (more accurate, 233 MB)/Full int8 (most accurate, 436 MB) — the full models are disabled on phones; Repeats and
   the other full controls live on the Settings page), an
   `All settings` link to `#/settings`, inline validation hints and the
   primary `Run N genomes` button (starts immediately; no separate Configure screen).
@@ -280,14 +279,12 @@ Prodigal + Pfam + TIGRFAM already take those slots. Fixes now in the app:
   is terminated right after gene calling on every device.
 - The app loads the CPU-only ORT bundle (`ort/ort.wasm.min.js`, 14.8 MB wasm) instead of the
   webgpu/jsep build; the classifier session stays cached.
-- Four models are shipped for comparison (all browser-tested with ORT-web WASM, batch-4 warm times at
+- Three models are shipped for comparison (all browser-tested with ORT-web WASM, batch-4 warm times at
   1 thread in WebKit): distilled rank-512 (73 MB, 8-bit blockwise `MatMulNBits` after QAT; wasm heap
   ~350 MB; runs on phones; ~300 ms), non-distilled full 4-bit (233 MB; ~2.3 GB heap; desktop only;
   ~1700 ms), non-distilled full dynamic int8 (436 MB; ~2.3 GB heap; desktop only; ~285 ms — the
   most accurate model, 0.995 genus / 0.977 species, and faster than the blockwise models because it
-  uses `MatMulInteger` instead of blockwise dequantisation), and non-distilled full `nbits8` asymmetric
-  block-64 (469 MB; 0.988 / 0.969; ~1750 ms — MatMulNBits 8-bit, dominated by Full int8 but kept for
-  comparison).
+  uses `MatMulInteger` instead of blockwise dequantisation).
 Measured in WebKit/WKWebView with an iPhone UA on a 6 Mb genome: concurrent+shim 11.7–13.3 s vs
 22.5–25.2 s for the earlier serial phone path (desktop 12.2–15.0 s); peak WebContent ~1.4–1.6 GB.
 Real-device verification is still recommended: 5 genomes in a row, OOM fallback, and the page-kill

@@ -25,6 +25,6 @@
         </div>
       {/each}
     </div>
-    <p class="help">Default: Distilled (fast, 73 MB). Alternatives: Full 4-bit (more accurate, 233 MB), Full 8-bit (higher accuracy, 469 MB) and Full int8 (most accurate, 436 MB). All models predict {speciesCanPredictText()} with {TAXONOMY_NAME}. {ACCURACY_NOTE}. {HIGH_CONF_NOTE}.</p>
+    <p class="help">Default: Distilled (fast, 73 MB). Alternatives: Full 4-bit (more accurate, 233 MB) and Full int8 (most accurate, 436 MB). All models predict {speciesCanPredictText()} with {TAXONOMY_NAME}. {ACCURACY_NOTE}. {HIGH_CONF_NOTE}.</p>
   </div>
 </div>
