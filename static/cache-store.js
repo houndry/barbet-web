@@ -26,7 +26,7 @@
   const MAX_PIPELINE = 100; // default LRU cap (main passes the user setting)
   const MAX_EMBEDDINGS = 2048; // shared marker-protein embedding cache
   const TRIM_EMBEDDINGS_TO = 1536;
-  const EMBED_VERSION = "e1";
+  const EMBED_VERSION = "e2"; // e2 keys include the embedding model id
   const STORES = {
     assets: "assets",
     assetMeta: "assetMeta",
@@ -270,8 +270,12 @@
     await prunePipeline(limit);
   }
 
-  async function getEmbedding(seq) {
-    const key = EMBED_VERSION + ":" + seq;
+  function embeddingKey(seq, model) {
+    return EMBED_VERSION + ":" + (model || "default") + ":" + seq;
+  }
+
+  async function getEmbedding(seq, model) {
+    const key = embeddingKey(seq, model);
     try {
       const rec = await getOne(STORES.embeddings, key);
       if (!rec || !rec.v) return null;
@@ -282,10 +286,10 @@
     }
   }
 
-  async function putEmbedding(seq, vector, len) {
+  async function putEmbedding(seq, vector, len, model) {
     if (typeof seq !== "string" || !vector) return;
     const v = vector instanceof Float32Array ? vector : new Float32Array(vector);
-    const key = EMBED_VERSION + ":" + seq;
+    const key = embeddingKey(seq, model);
     const now = Date.now();
     const db = await openDb();
     const tx = db.transaction([STORES.embeddings, STORES.embeddingMeta], "readwrite");

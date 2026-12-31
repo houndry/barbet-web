@@ -2,6 +2,7 @@
 
 import { MODELS } from "../engine/engine.js";
 import { CONFIDENCE_LABEL } from "../confidence.js";
+import { embeddingModelName } from "../models.js";
 import { formatBpShort, formatInt, lastPath, taxonName } from "../format.js";
 import { app, confidenceOf, confidenceStateOf } from "./app.svelte.js";
 
@@ -47,8 +48,8 @@ export const SAMPLE_GROUPS = {
     label: "Run settings",
     group(sample) {
       return {
-        key: `${sample.model}|${sample.markers}|${sample.repeats}`,
-        label: `${modelLabel(sample)} · ${sample.markers} markers × ${sample.repeats}`,
+        key: `${sample.model}|${sample.embeddingModel}|${sample.markers}|${sample.repeats}`,
+        label: `${modelLabel(sample)} · ${embeddingModelName(sample.embeddingModel)} · ${sample.markers} markers × ${sample.repeats}`,
       };
     },
   },
@@ -61,7 +62,7 @@ const SORT_VALUES = {
   sample: (sample) => sample.displayName,
   species: ({ result }) => (result ? taxonName(lastPath(result.dec.path)) : null),
   confidence: (sample) => ATTENTION_ORDER[confidenceStateOf(sample)] ?? 9,
-  settings: (sample) => `${modelLabel(sample)} · ${sample.markers} · ${sample.repeats}`,
+  settings: (sample) => `${modelLabel(sample)} · ${embeddingModelName(sample.embeddingModel)} · ${sample.markers} · ${sample.repeats}`,
   p: ({ result }) => (result ? result.dec.p : null),
   agreement: ({ result }) => (result && result.nStacks ? result.agreement / result.nStacks : null),
   markers: ({ result }) => (result ? result.markersEmbedded : null),
@@ -96,7 +97,7 @@ class SampleList {
   // Whether samples ran with different settings; adds the Settings column.
   mixed = $derived.by(() => {
     const [first, ...rest] = app.samples;
-    return rest.some(({ model, markers, repeats }) => model !== first.model || markers !== first.markers || repeats !== first.repeats);
+    return rest.some(({ model, embeddingModel, markers, repeats }) => model !== first.model || embeddingModel !== first.embeddingModel || markers !== first.markers || repeats !== first.repeats);
   });
 
   filtered = $derived.by(() => {

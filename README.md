@@ -48,8 +48,10 @@ For full models with the best accuracy, use the
 - **Overview table** — sortable columns (Sample, Species, Confidence, Settings, p, Agreement,
   Markers, Time), confidence filters and grouping by species, identical sequence hash, confidence,
   run settings or none.
-- **Model card & species explorer** — click any model name/link to inspect its metadata and search
-  the 57,613 predictable species by name or lineage.
+- **Embedding model choice** — choose ESM2 t6 fp32 (exact parity, 30 MB; desktop default) or int8
+  (compact, 7.9 MB; phone default) in Settings → Run settings.
+- **Model card & species explorer** — click any model name/link to inspect its metadata, including the
+  active embedding model, and search the 57,613 predictable species by name or lineage.
 - **Rerun & browser cache** — reruns reuse cached gene predictions, marker hits and embeddings;
   model/data assets and rerun caches live in IndexedDB, with configurable rerun cache size and a
   one-click **Clear cache** in Settings.

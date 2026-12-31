@@ -1,5 +1,6 @@
 <script>
   import { MODELS } from "../../engine/engine.js";
+  import { embeddingModelName } from "../../models.js";
   import { formatMs, formatP, lastPath, taxonName } from "../../format.js";
   import { liveStageText } from "../../stages.js";
   import { confidenceStateOf } from "../../state/app.svelte.js";
@@ -42,7 +43,7 @@
           <td><span class="status-cell"><StatusGlyph {sample} /><button type="button" class="link mono">{sample.displayName}</button></span></td>
           <td class="taxon">{r ? taxonName(lastPath(r.dec.path)) : "—"}</td>
           <td><ConfidenceBadge {sample} /></td>
-          {#if list.mixed}<td class="cell-settings num">{MODELS[sample.model].label}, {sample.markers} × {sample.repeats}</td>{/if}
+          {#if list.mixed}<td class="cell-settings num">{MODELS[sample.model].label}, {embeddingModelName(sample.embeddingModel)}, {sample.markers} × {sample.repeats}</td>{/if}
           {#if r}
             <td class="r num">{formatP(r.dec.p)}</td>
             <td class="r num">{r.agreement}/{r.nStacks}</td>

@@ -3,7 +3,7 @@
 import { flushSync } from "svelte";
 import { fileRejection } from "../fasta.js";
 import { formatInt, plural } from "../format.js";
-import { normalizeModel } from "../models.js";
+import { normalizeEmbeddingModel, normalizeModel } from "../models.js";
 import { app, HASH } from "./app.svelte.js";
 import { focusById, go } from "./navigation.js";
 import { StagedFile } from "./sample.svelte.js";
@@ -107,6 +107,7 @@ export function rerunSample(sample) {
   app.draft.markers = String(sample.markers);
   app.draft.repeats = String(sample.repeats);
   app.draft.model = normalizeModel(sample.model);
+  app.draft.embeddingModel = normalizeEmbeddingModel(sample.embeddingModel);
   app.staged.push(new StagedFile(nextFileId++, sample.file, sample.fileName, {
     cache: sample.cache,
     cacheSource: sample.cache.prots?.length ? "memory" : null,

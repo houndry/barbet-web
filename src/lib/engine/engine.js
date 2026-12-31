@@ -106,6 +106,20 @@ export const IS_MOBILE = (() => {
 })();
 const MOBILE = IS_MOBILE;
 
+// ESM2 t6 layer-6 embedding models. Desktop defaults to the fp32 build for exact parity with the
+// training embeddings; phones default to the 7.9 MB int8 build to save download and heap.
+export const EMBEDDING_MODELS = {
+  esm_fp32: {
+    file: ASSET_BASE + "esm2_t6_8M_layer6.onnx",
+    label: "esm2_t6_8M_layer6.onnx",
+  },
+  esm_int8: {
+    file: ASSET_BASE + "esm2_t6_8M_layer6_int8.onnx",
+    label: "esm2_t6_8M_layer6_int8.onnx",
+  },
+};
+export const DEFAULT_EMBEDDING_MODEL = MOBILE ? "esm_int8" : "esm_fp32";
+
 // ------------------------------------------------------------------ classifier (dedicated ORT worker)
 
 // Classification runs in its own worker so a multi-second classifier pass never blocks the UI and so
@@ -381,10 +395,8 @@ function cleanWorkerError(text) {
 // Estimated wasm heaps (MB) from WebKit/WKWebView iPhone-UA high-water marks (see README).
 const STAGE_MEM_MB = { prodigal: 500, hmmPfam: 80, hmmTigr: 80, esm: 650 };
 const MODEL_MEM_MB = { rank1024_int8: 350, nbits4_asym: 2300, full_dynint8: 2300, full_nbits8_asym: 2300 };
-// Desktop: fp32 ESM2 t6 (30 MB) — exact parity with the training embeddings and same/faster in
-// ORT-web WASM than the int8 build (measured: L=300 187 vs 174 ms, L=700 566 vs 709 ms, 1 thread).
-// Phones: keep the 7.9 MB int8 build to save the 22 MB download and heap.
-const ESM_MODEL_URL = ASSET_BASE + (MOBILE ? "esm2_t6_8M_layer6_int8.onnx" : "esm2_t6_8M_layer6.onnx");
+// ESM2 t6 layer-6 embedding models are defined in EMBEDDING_MODELS above; the settings choose one
+// per run (desktop defaults to fp32 for exact training parity, phones default to 7.9 MB int8).
 
 function autoCpuBudget() {
   return Math.max(1, Math.min(32, Math.trunc((typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 4)));
@@ -687,16 +699,20 @@ class EsmStage {
     this.active = 0;
     this.lastLoadMs = 0;
     this.lastLoadCache = "not loaded";
+    this.loads = new Map(); // model URL -> { ms, cache } for the last load
   }
   desiredThreads() { return stageThreadsFor(); }
   currentThreads() { return this.slots.length ? this.slots[0].threads : this.desiredThreads(); }
-  reset() {
-    const err = new Error("Embedding worker restarted");
-    for (const job of this.queue.splice(0)) { try { job.reject(err); } catch (e) { /* ignore */ } }
+  _closeSlots() {
     for (const slot of this.slots.splice(0)) {
       if (slot.reserved) { slot.reserved = false; scheduler.releaseMemory(STAGE_MEM_MB.esm); }
       slot.worker.terminate();
     }
+  }
+  reset() {
+    const err = new Error("Embedding worker restarted");
+    for (const job of this.queue.splice(0)) { try { job.reject(err); } catch (e) { /* ignore */ } }
+    this._closeSlots();
   }
   reconfigureIfIdle() {
     const desired = this.desiredThreads();
@@ -704,40 +720,59 @@ class EsmStage {
       if (this.slots.every((s) => !s.busy) && this.slots[0].threads !== desired) this.reset();
     }
   }
-  _spawnSlot(threads) {
-    const slot = { worker: spawnStageWorker(), threads, ready: null, busy: false, reserved: true };
+  _spawnSlot(threads, modelUrl) {
+    const slot = { worker: spawnStageWorker(), threads, modelUrl, ready: null, busy: false, initializing: false, reserved: true };
     scheduler.reserveMemory(STAGE_MEM_MB.esm);
     this.slots.push(slot);
     return slot;
   }
+  _canSwitchModel(slot) {
+    return !slot.busy && !slot.initializing && this.active === 0;
+  }
   _initSlot(slot, emit) {
     if (!slot.ready) {
       const w = slot.worker;
+      slot.initializing = true;
       const p = (async () => {
         const grant = await scheduler.acquire({ cpu: 1 });
         try {
-          const r = await w.call("esmInit", { esmModel: ESM_MODEL_URL, threads: slot.threads }, [], (prog) => {
+          const r = await w.call("esmInit", { esmModel: slot.modelUrl, threads: slot.threads }, [], (prog) => {
             if (!emit) return;
             const frac = prog.total > 0 ? prog.loaded / prog.total : 0;
             emit("esm", `Downloading embedding model: ${mbText(prog.loaded)}${prog.total ? ` / ${mbText(prog.total)}` : ""} MB`,
               { preload: true, loaded: prog.loaded, total: prog.total, frac });
           });
-          this.lastLoadMs = Math.round((r && r.loadMs) || 0);
-          this.lastLoadCache = (r && r.cache) || "unknown";
+          const ms = Math.round((r && r.loadMs) || 0);
+          const cache = (r && r.cache) || "unknown";
+          this.lastLoadMs = ms;
+          this.lastLoadCache = cache;
+          this.loads.set(slot.modelUrl, { ms, cache });
         } finally { grant.release(); }
-      })();
+      })().finally(() => {
+        slot.initializing = false;
+        if (this.slots.includes(slot)) this._dispatch();
+      });
       slot.ready = p;
       p.catch(() => { /* caller resets the stage */ });
     }
     return slot.ready;
   }
-  // Preload one worker during Prodigal (skipped if the memory budget is tight).
-  init(emit) {
-    if (!this.slots.length) {
-      if (scheduler.memUsed + STAGE_MEM_MB.esm <= scheduler.memLimit) this._spawnSlot(this.desiredThreads());
+  loadInfo(modelUrl) {
+    return this.loads.get(modelUrl) || { ms: 0, cache: "not loaded" };
+  }
+  // Preload one worker during Prodigal (skipped if the memory budget is tight or another model's
+  // session is busy; the first embed job switches/initializes the requested model on demand).
+  init(emit, modelUrl) {
+    let slot = this.slots[0];
+    if (slot && slot.modelUrl !== modelUrl) {
+      if (!this._canSwitchModel(slot) || this.queue.length) return Promise.resolve();
+      this._closeSlots();
+      slot = null;
+    }
+    if (!slot) {
+      if (scheduler.memUsed + STAGE_MEM_MB.esm <= scheduler.memLimit) slot = this._spawnSlot(this.desiredThreads(), modelUrl);
       else return Promise.resolve();
     }
-    const slot = this.slots.find((s) => !s.busy) || this.slots[0];
     return this._initSlot(slot, emit);
   }
   _dispatch() {
@@ -745,15 +780,21 @@ class EsmStage {
     // (memory-bandwidth/cache bound) and add a second ~650 MB heap, so jobs queue on this worker.
     const desired = this.desiredThreads();
     while (this.queue.length) {
+      const job = this.queue[0];
       let slot = this.slots[0];
+      if (slot && slot.modelUrl !== job.modelUrl) {
+        if (!this._canSwitchModel(slot)) break;
+        this._closeSlots();
+        slot = null;
+      }
       if (!slot) {
-        if (scheduler.memUsed + STAGE_MEM_MB.esm <= scheduler.memLimit) slot = this._spawnSlot(desired);
+        if (scheduler.memUsed + STAGE_MEM_MB.esm <= scheduler.memLimit) slot = this._spawnSlot(desired, job.modelUrl);
         else break;
       }
-      if (slot.busy) break;
+      if (slot.busy || slot.initializing) break;
       slot.busy = true;
       this.active++;
-      const job = this.queue.shift();
+      this.queue.shift();
       this._runJob(slot, job);
     }
   }
@@ -765,8 +806,8 @@ class EsmStage {
       const grant = await scheduler.acquire({ cpu });
       try {
         const r = await slot.worker.call("esmEmbed", { seq: job.seq });
-        rememberSequenceEmbedding(job.seq, r.v);
-        persistSequenceEmbedding(job.seq, r.v);
+        rememberSequenceEmbedding(job.modelId, job.seq, r.v);
+        persistSequenceEmbedding(job.modelId, job.seq, r.v);
         if (job.cacheStats) job.cacheStats.computed++;
         job.resolve(r.v);
       } catch (err) {
@@ -781,21 +822,21 @@ class EsmStage {
       if (this.slots.includes(slot)) this._dispatch();
     }
   }
-  embed(seq, emit, cacheStats = null) {
-    const mem = lookupSequenceEmbeddingMemory(seq);
+  embed(seq, emit, cacheStats = null, model) {
+    const mem = lookupSequenceEmbeddingMemory(model.id, seq);
     if (mem) {
       if (cacheStats) cacheStats.memoryHits++;
       return Promise.resolve(mem);
     }
     return (async () => {
-      const stored = await cachedSequenceEmbedding(seq);
+      const stored = await cachedSequenceEmbedding(model.id, seq);
       if (stored) {
         if (cacheStats) cacheStats.idbHits++;
         return stored;
       }
       return new Promise((resolve, reject) => {
         this.reconfigureIfIdle();
-        this.queue.push({ seq, resolve, reject, emit, cacheStats });
+        this.queue.push({ seq, modelId: model.id, modelUrl: model.url, resolve, reject, emit, cacheStats });
         this._dispatch();
         // Note: seqs are embedded one sequence per job (batching reverted: end-to-end gain was small
         // and dynamic int8 scaling shifted probabilities vs the single-sequence path).
@@ -804,48 +845,51 @@ class EsmStage {
   }
 }
 
-// Shared marker-protein embedding memo keyed by exact amino-acid sequence: lets a new genome (or
-// a fragment/similar assembly) skip ESM for marker proteins already embedded earlier. In-memory
-// LRU + best-effort IndexedDB (cache-store.js -> embeddings store, sequence-keyed, up to 2048).
+// Shared marker-protein embedding memo keyed by embedding model + exact amino-acid sequence: lets a
+// new genome (or a fragment/similar assembly) skip ESM for marker proteins already embedded earlier.
+// In-memory LRU + best-effort IndexedDB (cache-store.js -> embeddings store, up to 2048).
 const SEQ_EMBED_MEMORY_MAX = 1024;
 const seqEmbeddingMemory = new Map();
+const seqEmbeddingKey = (modelId, seq) => `${modelId}:${seq}`;
 
-function rememberSequenceEmbedding(seq, v) {
-  if (!seq || !v) return;
-  if (seqEmbeddingMemory.has(seq)) seqEmbeddingMemory.delete(seq);
-  seqEmbeddingMemory.set(seq, v);
+function rememberSequenceEmbedding(modelId, seq, v) {
+  if (!modelId || !seq || !v) return;
+  const key = seqEmbeddingKey(modelId, seq);
+  if (seqEmbeddingMemory.has(key)) seqEmbeddingMemory.delete(key);
+  seqEmbeddingMemory.set(key, v);
   while (seqEmbeddingMemory.size > SEQ_EMBED_MEMORY_MAX) {
     seqEmbeddingMemory.delete(seqEmbeddingMemory.keys().next().value);
   }
 }
 
-function lookupSequenceEmbeddingMemory(seq) {
-  const v = seqEmbeddingMemory.get(seq);
+function lookupSequenceEmbeddingMemory(modelId, seq) {
+  const key = seqEmbeddingKey(modelId, seq);
+  const v = seqEmbeddingMemory.get(key);
   if (!v) return null;
-  seqEmbeddingMemory.delete(seq);
-  seqEmbeddingMemory.set(seq, v);
+  seqEmbeddingMemory.delete(key);
+  seqEmbeddingMemory.set(key, v);
   return v;
 }
 
-async function cachedSequenceEmbedding(seq) {
+async function cachedSequenceEmbedding(modelId, seq) {
   const store = globalThis.BarbetCache;
   if (!store || typeof store.getEmbedding !== "function") return null;
   try {
-    const rec = await store.getEmbedding(seq);
+    const rec = await store.getEmbedding(seq, modelId);
     if (rec && rec.v) {
       const v = rec.v instanceof Float32Array ? rec.v : new Float32Array(rec.v);
-      rememberSequenceEmbedding(seq, v);
+      rememberSequenceEmbedding(modelId, seq, v);
       return v;
     }
   } catch (err) { /* cache unavailable: embed normally */ }
   return null;
 }
 
-function persistSequenceEmbedding(seq, v) {
+function persistSequenceEmbedding(modelId, seq, v) {
   const store = globalThis.BarbetCache;
   if (!store || typeof store.putEmbedding !== "function") return;
   try {
-    void store.putEmbedding(seq, v, seq.length).catch(() => {});
+    void store.putEmbedding(seq, v, seq.length, modelId).catch(() => {});
   } catch (err) { /* ignore quota/blocked */ }
 }
 
@@ -864,14 +908,20 @@ let _activePipelineSamples = 0;
 // `cache` is an optional per-sample memo: predicted proteins, per-chunk marker hits, and marker
 // embeddings. A rerun of the same sample reuses whatever is already there and only computes the
 // missing chunks/embeddings, for any marker target, repeats or model.
-async function runPipelineStages({ genomeText, targetMarkers, chunkSize = 400, serial = false, emit, cache = null }) {
+async function runPipelineStages({ genomeText, targetMarkers, chunkSize = 400, serial = false, emit, cache = null, embeddingModel = DEFAULT_EMBEDDING_MODEL }) {
+  const esmModelId = Object.hasOwn(EMBEDDING_MODELS, embeddingModel) ? embeddingModel : DEFAULT_EMBEDDING_MODEL;
+  const esmModel = { id: esmModelId, url: EMBEDDING_MODELS[esmModelId].file };
   const memo = cache || {};
+  // Embeddings are model-specific: a memo made with the other ESM2 build must not be reused.
+  const memoModel = memo.embeddingModel || DEFAULT_EMBEDDING_MODEL;
+  if (memoModel !== esmModelId) memo.embeddings = new Map();
+  memo.embeddingModel = esmModelId;
   const timings = {};
   const t0 = performance.now();
   let prots;
   let prodMode;
   const cachedProts = Array.isArray(memo.prots) && memo.prots.length > 0 && memo.prodigalMode;
-  const esmWasReady = esmStage.slots.some((slot) => Boolean(slot.ready));
+  const esmWasReady = esmStage.slots.some((slot) => slot.modelUrl === esmModel.url && Boolean(slot.ready));
   const cacheStats = { memoryHits: 0, idbHits: 0, computed: 0 };
   let chunksReused = 0;
   let chunksComputed = 0;
@@ -881,7 +931,7 @@ async function runPipelineStages({ genomeText, targetMarkers, chunkSize = 400, s
   let preloadErr = null;
   const startPreload = () => {
     preloadErr = null;
-    preloadPromise = Promise.all([hmmPfam.init(emit), hmmTigr.init(emit), esmStage.init(emit)])
+    preloadPromise = Promise.all([hmmPfam.init(emit), hmmTigr.init(emit), esmStage.init(emit, esmModel.url)])
       .catch((err) => { preloadErr = err; });
   };
 
@@ -906,8 +956,9 @@ async function runPipelineStages({ genomeText, targetMarkers, chunkSize = 400, s
     if (serial) startPreload();
     await preloadPromise;
     if (preloadErr) throw preloadErr;
-    timings.esmLoadMs = Math.round(esmStage.lastLoadMs || 0);
-    timings.esmLoadCache = esmWasReady ? "memory" : (esmStage.lastLoadCache || "unknown");
+    const load = esmStage.loadInfo(esmModel.url);
+    timings.esmLoadMs = Math.round(load.ms || 0);
+    timings.esmLoadCache = esmWasReady ? "memory" : (load.cache || "unknown");
     memo.prots = [...prots.entries()];
     memo.prodigalMode = prodMode;
     memo.chunksFound = [];
@@ -947,6 +998,11 @@ async function runPipelineStages({ genomeText, targetMarkers, chunkSize = 400, s
     embeddings.forEach((e, i) => emb.set(e.v, i * 320));
     timings.streamMs = Math.round(performance.now() - tStream);
     timings.esmThreads = esmStage.currentThreads();
+    const load = esmStage.loadInfo(esmModel.url);
+    if (load.cache !== "not loaded") {
+      timings.esmLoadMs = Math.round(load.ms || 0);
+      timings.esmLoadCache = esmWasReady ? "memory" : load.cache;
+    }
     const meanLen = Math.round(embeddings.reduce((s, e) => s + e.len, 0) / embeddings.length);
     emit("hmm", `Finding markers: finished — ${embeddings.length} marker embeddings from ${markersFound} families after ${scanned}/${prots.size} proteins in ${timings.streamMs} ms`);
     const cache = {
@@ -984,7 +1040,7 @@ async function runPipelineStages({ genomeText, targetMarkers, chunkSize = 400, s
       if (e) {
         embeddingsMemo++;
       } else {
-        const v = await esmStage.embed(m.seq, emit, cacheStats);
+        const v = await esmStage.embed(m.seq, emit, cacheStats, esmModel);
         e = { v, len: m.seq.length };
         memo.embeddings.set(m.stem, e);
       }
@@ -1035,11 +1091,12 @@ async function runPipelineStages({ genomeText, targetMarkers, chunkSize = 400, s
     }
   }
   if (mayNeedScan || missingEmbeddings) {
-    const inits = [esmStage.init(emit)];
+    const inits = [esmStage.init(emit, esmModel.url)];
     if (mayNeedScan) inits.push(hmmPfam.init(emit), hmmTigr.init(emit));
     await Promise.all(inits);
-    timings.esmLoadMs = Math.round(esmStage.lastLoadMs || 0);
-    timings.esmLoadCache = esmWasReady ? "memory" : (esmStage.lastLoadCache || "unknown");
+    const load = esmStage.loadInfo(esmModel.url);
+    timings.esmLoadMs = Math.round(load.ms || 0);
+    timings.esmLoadCache = esmWasReady ? "memory" : (load.cache || "unknown");
   } else {
     timings.esmLoadMs = 0;
     timings.esmLoadCache = esmWasReady ? "memory" : "not loaded";
@@ -1086,7 +1143,7 @@ async function runPipelineStages({ genomeText, targetMarkers, chunkSize = 400, s
       reused++;
       embeddingsMemo++;
     } else {
-      const v = await esmStage.embed(m.seq, emit, cacheStats);
+      const v = await esmStage.embed(m.seq, emit, cacheStats, esmModel);
       e = { v, len: m.seq.length };
       embCache.set(m.stem, e);
     }
@@ -1184,11 +1241,12 @@ function markRunsActive(delta) {
   } catch (e) { /* storage blocked */ }
 }
 
-export async function runSample({ genomeText, fileName, markers = 120, repeats = 2, model = "rank1024_int8", cache = null }, onProgress) {
+export async function runSample({ genomeText, fileName, markers = 120, repeats = 2, model = "rank1024_int8", embeddingModel = DEFAULT_EMBEDDING_MODEL, cache = null }, onProgress) {
   // Guard before the expensive pipeline: the full models (~2.3 GB heap) crash/reload phone browsers.
   if (MOBILE && model !== "rank1024_int8") {
     throw new Error("The full models need about 2.3 GB of memory and cannot run on phones. Choose the Distilled model.");
   }
+  const esmModelId = Object.hasOwn(EMBEDDING_MODELS, embeddingModel) ? embeddingModel : DEFAULT_EMBEDDING_MODEL;
   const emit = (stage, msg, extra) => { if (onProgress) onProgress({ stage, msg, ...extra }); };
   const tStart = performance.now();
 
@@ -1199,7 +1257,7 @@ export async function runSample({ genomeText, fileName, markers = 120, repeats =
   let r;
   try {
     try {
-      r = await runPipelineStages({ genomeText, targetMarkers: markers, serial, emit, cache });
+      r = await runPipelineStages({ genomeText, targetMarkers: markers, serial, emit, cache, embeddingModel: esmModelId });
     } catch (err) {
       const msg = String((err && err.message) || err);
       if (serial || !LOW_MEMORY_ERROR.test(msg)) throw err;
@@ -1208,7 +1266,7 @@ export async function runSample({ genomeText, fileName, markers = 120, repeats =
       emit("prodigal", "Low memory — retrying on the serial schedule…");
       resetPipelineStages();
       try {
-        r = await runPipelineStages({ genomeText, targetMarkers: markers, serial: true, emit, cache });
+        r = await runPipelineStages({ genomeText, targetMarkers: markers, serial: true, emit, cache, embeddingModel: esmModelId });
       } catch (err2) {
         resetPipelineStages();
         throw err2;
@@ -1269,6 +1327,7 @@ export async function runSample({ genomeText, fileName, markers = 120, repeats =
     genomeBp: countGenomeBp(genomeText),
     status: "ok",
     model,
+    embeddingModel: esmModelId,
     markers,
     repeats,
     nStacks,

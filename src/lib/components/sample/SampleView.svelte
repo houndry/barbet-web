@@ -2,6 +2,7 @@
   import { errorGuidance } from "../../confidence.js";
   import { MODELS } from "../../engine/engine.js";
   import { formatMs, plural } from "../../format.js";
+  import { embeddingModelName } from "../../models.js";
   import { rerunSample } from "../../state/intake.js";
   import { openOverview } from "../../state/navigation.js";
   import { removeSample } from "../../state/queue.js";
@@ -11,7 +12,7 @@
   import StageTrack from "./StageTrack.svelte";
 
   let { sample } = $props();
-  const settings = $derived(`${MODELS[sample.model].label}, ${sample.markers} markers, ${plural(sample.repeats, "repeat")}`);
+  const settings = $derived(`${MODELS[sample.model].label}, ${embeddingModelName(sample.embeddingModel)}, ${sample.markers} markers, ${plural(sample.repeats, "repeat")}`);
 </script>
 
 <article class="pane" data-sample-id={sample.id}>

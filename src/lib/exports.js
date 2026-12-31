@@ -1,8 +1,8 @@
 // Export files built from the session's samples, and their downloads.
 
-import { MODELS, resourceBudget, SAMPLE_SEED } from "./engine/engine.js";
+import { EMBEDDING_MODELS, MODELS, resourceBudget, SAMPLE_SEED } from "./engine/engine.js";
 import { lastPath } from "./format.js";
-import { normalizeModel, STACK_SIZE, TAXONOMY } from "./models.js";
+import { normalizeEmbeddingModel, normalizeModel, STACK_SIZE, TAXONOMY } from "./models.js";
 import { app, confidenceOf } from "./state/app.svelte.js";
 import { list } from "./state/sample-list.svelte.js";
 import { toast } from "./state/ui.svelte.js";
@@ -16,22 +16,24 @@ function tsvCell(value) {
 
 // The top level holds the settings only when every sample shares them.
 function buildConfigObject() {
-  const { model, markers, repeats } = app.samples[0] || app.defaults;
+  const { model, embeddingModel, markers, repeats } = app.samples[0] || app.defaults;
   return {
     app: "BarbetWeb",
     exportedAt: new Date().toISOString(),
-    ...(list.mixed ? { config: "mixed" } : { model, markers, repeats }),
+    ...(list.mixed ? { config: "mixed" } : { model, embeddingModel, markers, repeats }),
     taxonomy: TAXONOMY,
     confidence: { ...app.confidence },
     resources: resourceBudget(),
     stackSize: STACK_SIZE,
     seed: SAMPLE_SEED,
     models: MODELS,
+    embeddingModels: EMBEDDING_MODELS,
     samples: app.samples.map((s) => ({
       id: s.id,
       displayName: s.displayName,
       fileName: s.fileName,
       model: normalizeModel(s.model),
+      embeddingModel: normalizeEmbeddingModel(s.embeddingModel),
       markers: s.markers,
       repeats: s.repeats,
     })),
@@ -109,6 +111,7 @@ function resultsJson() {
       status: s.status,
       confidence: s.status === "error" ? "low" : confidenceOf(s),
       model: normalizeModel(s.model),
+      embeddingModel: normalizeEmbeddingModel(s.embeddingModel),
       markers: s.markers,
       repeats: s.repeats,
     };

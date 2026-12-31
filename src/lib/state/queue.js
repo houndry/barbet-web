@@ -135,6 +135,7 @@ async function processSample(sample) {
         markers: sample.markers,
         repeats: sample.repeats,
         model: sample.model,
+        embeddingModel: sample.embeddingModel,
         cache: sample.cache,
       },
       (event) => recordProgress(sample, event)

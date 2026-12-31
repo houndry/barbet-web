@@ -1,8 +1,39 @@
 // Display copy for the classifier models and the taxonomy they predict.
 
-import { IS_MOBILE, MODELS } from "./engine/engine.js";
+import { DEFAULT_EMBEDDING_MODEL, IS_MOBILE, MODELS } from "./engine/engine.js";
 
 export const DEFAULT_MODEL = "rank1024_int8";
+
+export { DEFAULT_EMBEDDING_MODEL };
+
+export const EMBEDDING_COPY = {
+  esm_fp32: {
+    name: "ESM2 t6 fp32",
+    size: "30 MB",
+    trait: "Exact parity",
+    note: "fp32 layer-6 ESM2 embeddings — exact parity with the training embeddings",
+  },
+  esm_int8: {
+    name: "ESM2 t6 int8",
+    size: "7.9 MB",
+    trait: "Compact",
+    note: "dynamic int8 layer-6 ESM2 embeddings — 7.9 MB download for phones (cosine 0.9991–0.9995 vs fp32)",
+  },
+};
+
+export function embeddingOptionText(id) {
+  const copy = EMBEDDING_COPY[id];
+  if (!copy) return id;
+  return `${copy.name} (${copy.trait.toLowerCase()}, ${copy.size})`;
+}
+
+export function embeddingModelName(id) {
+  return EMBEDDING_COPY[id]?.name || id || "";
+}
+
+export function normalizeEmbeddingModel(name) {
+  return Object.hasOwn(EMBEDDING_COPY, name) ? name : DEFAULT_EMBEDDING_MODEL;
+}
 
 export const MODEL_COPY = {
   rank1024_int8: { name: "Distilled", size: "73 MB", species: "94.9%", genus: "98.6%", trait: "Fast" },

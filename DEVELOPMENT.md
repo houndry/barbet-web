@@ -28,7 +28,8 @@ runtime and no back end.
 - `src/lib/engine/flow.js` — cpg-portal-style per-sample taxonomy flow renderer (`setFlowTree`, `renderSampleFlow`)
 - `static/` — files copied into the build as they are:
   - `worker.js` — streaming pipeline in a classic Web Worker: Prodigal → marker-only Pfam + TIGRFAM hmmsearch
-    (pressed DBs) → ESM2 t6 embeddings (fp32 on desktop, int8 on phones) → returns marker embeddings
+   (pressed DBs) → ESM2 t6 embeddings (fp32 or int8, selectable in Settings; desktop default fp32,
+   phones default int8) → returns marker embeddings
   - `classify-worker.js`, `wasm-shim.js`, `cache-store.js` — classifier worker, `WebAssembly.Memory` shim, IndexedDB cache
   - `ort/` — onnxruntime-web 1.31.1 CPU-only bundle (`ort.wasm.min.js` + `ort-wasm-simd-threaded.{mjs,wasm}`),
     copied from the `onnxruntime-web` dev dependency
@@ -45,8 +46,8 @@ The remaining `assets/` files are the local, gitignored mirror of the R2 bucket.
 - `assets/nbits4_bs128_asym_acc4.onnx` — full model, 4-bit `MatMulNBits` (block 128, asymmetric, accuracy_level 4), non-distilled (233 MB; genus 0.985 / species 0.957; desktop only), labeled `Full 4-bit (more accurate, 233 MB)`
 - `assets/full_dynint8.onnx` — full model, dynamic int8 (`quantize_dynamic`, QInt8 per-channel), non-distilled; most accurate and fast in ORT-web (436 MB; genus 0.995 / species 0.977; desktop only), labeled `Full int8 (most accurate, 436 MB)`
 - `assets/nbits8_asym_b64.onnx` — full model, `MatMulNBits` 8-bit asymmetric (block 64, accuracy_level 4), non-distilled (469 MB; genus 0.988 / species 0.969; desktop only; slower than Full int8 in wasm), labeled `Full 8-bit (higher accuracy, 469 MB)`
-- `assets/esm2_t6_8M_layer6.onnx` — ESM2 t6 8M, layer-6 representations fp32 (30 MB; desktop default — exact parity with the training embeddings, 187 ms per 300-aa / 566 ms per 700-aa sequence at 1 thread)
-- `assets/esm2_t6_8M_layer6_int8.onnx` — ESM2 t6 8M, layer-6 representations dynamic int8 (7.9 MB; phones; pooled embedding vs fp32 max abs diff 0.056, cosine 0.9991–0.9995)
+- `assets/esm2_t6_8M_layer6.onnx` — ESM2 t6 8M, layer-6 representations fp32 (30 MB; desktop default — exact parity with the training embeddings, 187 ms per 300-aa / 566 ms per 700-aa sequence at 1 thread); selectable as `esm_fp32`
+- `assets/esm2_t6_8M_layer6_int8.onnx` — ESM2 t6 8M, layer-6 representations dynamic int8 (7.9 MB; phone default; pooled embedding vs fp32 max abs diff 0.056, cosine 0.9991–0.9995); selectable as `esm_int8`
 - `assets/bac120-pfam.hmm.h3*`, `assets/bac120-tigrfam.hmm.h3*` — pressed BAC120 marker HMM databases
   (6 Pfam + 114 TIGRFAM = 120 models, 20.8 MB vs 35.7 MB for the full GTDB-Tk marker sets; `hmmpress`)
 - `assets/tree.json.gz` — hierarchical-softmax taxonomy tree (76,636 nodes, 66,345 slots)
@@ -121,9 +122,12 @@ Single-page client-side flow; no back end. Views are driven by the hash (`#/new`
   with four rows — Markers (presets 32/64/96/120 + exact 32–120), Repeats (presets 1/2/4/8 + exact 1–10),
   CPU budget (presets 2/4/8/16 + exact 1–32 threads shared by all running stages; memory budget
   is derived automatically: ~half reported RAM, floor 4 GB desktop / 2 GB phones), Model (radio list
-  with size, species/genus accuracy and a `Model card` link per model) — validation messages instead of silent clamping,
+  with size, species/genus accuracy and a `Model card` link per model), Embedding model (radio list for
+  ESM2 t6 fp32 30 MB vs int8 7.9 MB; default is device-dependent, desktop fp32 / phones int8; stored as
+  `embeddingModel` in `barbet.settings.v1`) — validation messages instead of silent clamping,
   `Reset to defaults` (restores built-in values: 64 markers × 2 repeats, Distilled (fast, 73 MB)
-  default on desktop and phones, auto CPU budget). Every valid change is saved immediately as the
+  default on desktop and phones, device-default ESM2 t6 embedding model (fp32 desktop / int8 phones),
+  auto CPU budget). Every valid change is saved immediately as the
   default in this browser (localStorage `barbet.settings.v1`); there is no Save button. The footer
   on Files edits the same settings and also updates the saved defaults. Esc/Back returns to the
   previous view; ⌘/Ctrl+Enter starts the run from Files (or opens Add samples from the workbench).
@@ -162,7 +166,7 @@ Single-page client-side flow; no back end. Views are driven by the hash (`#/new`
     is migrated to the new key and removed on load. UI cutoffs editable in Settings → Confidence
     cutoffs (agreement is Medium-only and ignored for a single stack; Reset restores 0.70/32/0.75 and 0.50/16).
   - **Model page** (`#/model`, opened by clicking the model name on a sample or in Settings → Models):
-    model card (accuracy, taxonomy, predictable ranks, input) + searchable list of the 57,613
+    model card (accuracy, taxonomy, predictable ranks, input, active embedding model) + searchable list of the 57,613
     predictable species with their lineage, to check whether a species is in the model's taxonomy.
   - **Sample**: species as the h1 (italic serif, linked to its GTDB entry
     `https://gtdb.ecogenomic.org/tree?r=…` in a new tab) with file name + confidence badge above, lineage
@@ -232,8 +236,9 @@ CPU/memory resource scheduler in `src/lib/engine/engine.js`:
    demand (up to 4 workers per DB) while chunks from different samples overlap and the memory budget
    allows; loaded DBs are reused across chunks and samples.
 3. **Streamed ESM2** — each chunk's BAC120 marker proteins are embedded immediately with ESM2 t6
-   (`assets/esm2_t6_8M_layer6{,_int8}.onnx`: fp32 on desktop, 7.9 MB int8 on phones; pooled
-   embedding vs fp32 max abs diff 0.056, cosine 0.9991–0.9995; simulated int8-level embedding noise
+   (`assets/esm2_t6_8M_layer6{,_int8}.onnx`: selected in Settings, desktop default fp32, phone
+   default 7.9 MB int8; pooled embedding vs fp32 max abs diff 0.056, cosine 0.9991–0.9995;
+   simulated int8-level embedding noise
    does not change classifier accuracy) in a single persistent ESM2 worker whose ORT thread count is half the CPU budget
    (1–4 threads), overlapping the next chunk's hmmsearch. Batching was evaluated and reverted:
    microbenchmarks showed only ~9–25% ESM-stage gain and a few % end-to-end (HMMER dominates), while
@@ -295,14 +300,17 @@ proteins are the bulk at ~1–2 MB for a 4.6 Mb genome). A rerun from the sample
 the file on Files and replays the memo: fully cached settings (same marker target/repeats/model, or
 lower marker target) only resample + classify (~0.2 s); changing markers upward scans only the
 remaining chunks and embeds only missing markers. Results are bit-identical to a fresh run at the
-same settings. Completed/failed runs persist the memo in IndexedDB (`barbet-cache` → `pipeline`,
+same settings. The memo records its `embeddingModel`: switching fp32/int8 clears only the
+memoized marker embeddings and recomputes them with the selected ESM2 build while reusing gene
+predictions and marker hits. Completed/failed runs persist the memo in IndexedDB (`barbet-cache` → `pipeline`,
 keyed by SHA-256 of the genome text, most recent 100 genomes kept by default; configurable in Settings); re-uploading the same genome after
 a page reload restores it, so a fresh upload can also hit the cached protein/marker/embedding path.
 The memo is freed from page memory when the sample and its staged copies are removed; the persisted
 copy stays until it is pruned (LRU) or cleared from Settings → Browser cache.
 
-**Sequence-keyed marker embedding cache.** ESM embeddings are also cached by exact marker protein
-sequence (`barbet-cache` → `embeddings`, `e1:<sequence>` key, 320-float vector + length), with an
+**Sequence-keyed marker embedding cache.** ESM embeddings are also cached by embedding model + exact
+marker protein sequence (`barbet-cache` → `embeddings`, `e2:<embeddingModel>:<sequence>` key,
+320-float vector + length), with an
 in-memory LRU (1024 sequences) in front of IndexedDB (LRU 2048 sequences, trimmed to 1536). A genome
 never seen before still runs Prodigal + HMM, but any marker protein whose exact sequence was
 embedded by an earlier genome (fragments, duplicate assemblies, re-wrapped/renamed files, identical
@@ -318,7 +326,8 @@ chunks), so only the expensive per-protein ESM embeddings are shared by sequence
 workers) wraps asset fetches in a best-effort IndexedDB cache (`barbet-cache` → `assets`,
 `ASSET_VERSION` prefix, bump it when replacing an asset at the same path). Cached assets:
 classifier ONNX weights actually used (`rank1024_int8.onnx` 73 MB or `nbits4_bs128_asym_acc4.onnx`
-233 MB; quota failures are ignored gracefully), ESM2 model (7.5 MB), ESM vocab, all 8 pressed Bac120
+233 MB; quota failures are ignored gracefully), ESM2 model (30 MB fp32 / 7.9 MB int8; both cacheable
+as selected), ESM vocab, all 8 pressed Bac120
 HMM files (~20.8 MB), and `tree.json.gz` (~0.8 MB). On a later visit the page/workers read those
 from IndexedDB instead of the network (verified: no asset requests on rerun/reload, model load
 reported 0 ms). ORT/wasm-tools scripts and wasm binaries still load through `importScripts`/ORT

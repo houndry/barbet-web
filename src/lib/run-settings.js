@@ -1,6 +1,6 @@
 // Run settings: built-in defaults, ranges, presets, validation and the saved defaults.
 
-import { DEFAULT_MODEL, normalizeModel } from "./models.js";
+import { DEFAULT_EMBEDDING_MODEL, DEFAULT_MODEL, normalizeEmbeddingModel, normalizeModel } from "./models.js";
 import { readJson, writeJson } from "./storage.js";
 
 const SETTINGS_KEY = "barbet.settings.v1";
@@ -10,7 +10,7 @@ const CACHE_PREFS_KEY = "barbet.cache.v1";
 // (~half of reported RAM, floor 4 GB desktop, 2 GB phones).
 const autoCpuBudget = () => Math.max(1, Math.min(32, Math.trunc(navigator.hardwareConcurrency || 4)));
 
-export const BUILT_IN_CONFIG = { markers: 64, repeats: 2, cpuBudget: autoCpuBudget(), model: DEFAULT_MODEL };
+export const BUILT_IN_CONFIG = { markers: 64, repeats: 2, cpuBudget: autoCpuBudget(), model: DEFAULT_MODEL, embeddingModel: DEFAULT_EMBEDDING_MODEL };
 export const CONFIG_RANGE = { markers: { min: 32, max: 120 }, repeats: { min: 1, max: 10 }, cpuBudget: { min: 1, max: 32 } };
 export const PRESETS = {
   markers: [[32, "Fast"], [64, "Standard"], [96, "Deep"], [120, "Full"]],
@@ -32,6 +32,7 @@ function normalizeConfig(config) {
     repeats: clampSetting("repeats", config?.repeats),
     cpuBudget: clampSetting("cpuBudget", config?.cpuBudget),
     model: normalizeModel(config?.model),
+    embeddingModel: normalizeEmbeddingModel(config?.embeddingModel),
   };
 }
 
@@ -45,6 +46,7 @@ export function draftFrom(config) {
     repeats: String(config.repeats),
     cpuBudget: String(config.cpuBudget),
     model: normalizeModel(config.model),
+    embeddingModel: normalizeEmbeddingModel(config.embeddingModel),
   };
 }
 
@@ -63,9 +65,10 @@ export const configFromDraft = (draft) => ({
   repeats: Number(draft.repeats),
   cpuBudget: Number(draft.cpuBudget),
   model: normalizeModel(draft.model),
+  embeddingModel: normalizeEmbeddingModel(draft.embeddingModel),
 });
 
-export const sameConfig = (a, b) => ["markers", "repeats", "cpuBudget", "model"].every((key) => a[key] === b[key]);
+export const sameConfig = (a, b) => ["markers", "repeats", "cpuBudget", "model", "embeddingModel"].every((key) => a[key] === b[key]);
 
 // ------------------------------------------------------------------ rerun cache limit
 

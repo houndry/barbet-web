@@ -41,6 +41,7 @@ export function serializePipelineMemo(cache) {
     : [];
   return {
     prodigalMode: cache.prodigalMode,
+    embeddingModel: cache.embeddingModel || null,
     prots: cache.prots,
     chunksFound: Array.isArray(cache.chunksFound) ? cache.chunksFound : [],
     embeddings,
@@ -57,6 +58,7 @@ export function deserializePipelineMemo(memo) {
   }
   return {
     prodigalMode: memo.prodigalMode,
+    embeddingModel: typeof memo.embeddingModel === "string" ? memo.embeddingModel : null,
     prots: memo.prots,
     chunksFound: Array.isArray(memo.chunksFound) ? memo.chunksFound : [],
     embeddings,

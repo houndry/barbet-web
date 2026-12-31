@@ -38,7 +38,7 @@ export class Sample {
   stageDownloads = $state({}); // true while the note is an asset-download byte count
   preloadStages = $state({}); // stages whose asset download fills the bar before they start
 
-  constructor(id, staged, { markers, repeats, cpuBudget, model }) {
+  constructor(id, staged, { markers, repeats, cpuBudget, model, embeddingModel }) {
     this.id = id;
     this.file = staged.file; // kept for Rerun
     this.fileName = staged.name;
@@ -52,6 +52,7 @@ export class Sample {
     this.repeats = repeats;
     this.cpuBudget = cpuBudget;
     this.model = model;
+    this.embeddingModel = embeddingModel;
   }
 
   get active() {

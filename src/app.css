@@ -735,6 +735,7 @@ kbd {
 .model-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 2px; cursor: pointer; }
 .model-link:hover { color: var(--accent-deep); text-decoration-color: currentColor; }
 .model-page { max-width: 1000px; }
+.models-subhead { margin: var(--s4) 0 var(--s2); font-size: var(--t-lg); }
 .model-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin: var(--s3) 0; }
 .model-card-head h2 { margin: 0; font-size: var(--t-xl); }
 .species-search { display: block; margin-top: var(--s3); }

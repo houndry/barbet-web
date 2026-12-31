@@ -1,8 +1,8 @@
 <script>
   // Model card, with a search over the species the model can predict.
-  import { MODELS } from "../engine/engine.js";
+  import { EMBEDDING_MODELS, MODELS } from "../engine/engine.js";
   import { formatInt } from "../format.js";
-  import { ACCURACY_NOTE, MODEL_COPY, modelOptionText, TAXONOMY_NAME } from "../models.js";
+  import { ACCURACY_NOTE, EMBEDDING_COPY, MODEL_COPY, embeddingOptionText, modelOptionText, normalizeEmbeddingModel, TAXONOMY_NAME } from "../models.js";
   import { app, speciesCanPredictText, taxaSummaryText } from "../state/app.svelte.js";
   import { goBack } from "../state/navigation.js";
   import { searchSpecies, speciesIndex } from "../taxonomy.js";
@@ -11,6 +11,7 @@
 
   const id = $derived(app.modelPageId ?? Object.keys(MODEL_COPY)[0]);
   const copy = $derived(MODEL_COPY[id]);
+  const embeddingId = $derived(normalizeEmbeddingModel(app.defaults.embeddingModel));
   const query = $derived(app.speciesQuery.trim());
   const index = $derived(app.tree && speciesIndex(app.tree));
   const matches = $derived(index && searchSpecies(index, query));
@@ -35,6 +36,7 @@
   </div>
   <dl class="sheet ledger model-panel">
     <div><dt>Model</dt><dd>{modelOptionText(id)} <span class="model-id mono">{MODELS[id].label}</span></dd></div>
+    <div><dt>Embedding model</dt><dd>{embeddingOptionText(embeddingId)} <span class="model-id mono">{EMBEDDING_MODELS[embeddingId].label}</span> <span class="help">{EMBEDDING_COPY[embeddingId].note}. Change in Settings.</span></dd></div>
     <div><dt>Accuracy</dt><dd>Species {copy.species} · Genus {copy.genus} <span class="help">{ACCURACY_NOTE}</span></dd></div>
     <div><dt>Taxonomy</dt><dd>{TAXONOMY_NAME}</dd></div>
     <div><dt>Can predict</dt><dd>{taxaSummaryText()}</dd></div>
