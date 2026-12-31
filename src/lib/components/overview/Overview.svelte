@@ -12,7 +12,6 @@
 </script>
 
 <div class="pane">
-  <h1 id="view-title" tabindex="-1">Overview</h1>
   <OverviewStrip />
   {#if list.sorted.length}
     <OverviewTable />
