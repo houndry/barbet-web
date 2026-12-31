@@ -20,25 +20,25 @@ export const MODELS = {
     file: ASSET_BASE + "rank1024_int8.onnx",
     label: "rank512 8-bit distilled",
     sizeText: "rank512 nbits8-b32 distilled + QAT (73 MB)",
-    acc: "genus 0.986 / species 0.949 on 1000 valid genomes",
+    acc: "genus 0.986 / species 0.949 / high-conf greedy 0.984 on 1000 valid genomes",
   },
   nbits4_asym: {
     file: ASSET_BASE + "nbits4_bs128_asym_acc4.onnx",
     label: "nbits4 asym",
     sizeText: "nbits4 asym (233 MB)",
-    acc: "genus 0.985 / species 0.957 on 1000 valid genomes",
+    acc: "genus 0.985 / species 0.957 / high-conf greedy 0.990 on 1000 valid genomes",
   },
   full_dynint8: {
     file: ASSET_BASE + "full_dynint8.onnx",
     label: "dyn int8 (QInt8 per-channel)",
     sizeText: "dyn int8 (436 MB)",
-    acc: "genus 0.995 / species 0.977 on 1000 valid genomes",
+    acc: "genus 0.995 / species 0.977 / high-conf greedy 0.994 on 1000 valid genomes",
   },
   full_nbits8_asym: {
     file: ASSET_BASE + "nbits8_asym_b64.onnx",
     label: "nbits8 bs64 asym",
     sizeText: "nbits8 asym b64 (469 MB)",
-    acc: "genus 0.988 / species 0.969 on 1000 valid genomes",
+    acc: "genus 0.988 / species 0.969 / high-conf greedy 0.990 on 1000 valid genomes",
   },
 };
 

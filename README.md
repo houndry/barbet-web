@@ -24,16 +24,19 @@ public asset host and are cached in the browser for fast repeat runs and reruns.
 
 ## Models
 
-| Model | Size | Species accuracy | Genus accuracy | Availability |
-|---|---:|---:|---:|---|
-| **Distilled (fast, 73 MB)** *(default)* | 73 MB | 94.9% | 98.6% | All devices, including phones |
-| Full 4-bit (more accurate, 233 MB) | 233 MB | 95.7% | 98.5% | Desktop only |
-| Full int8 (most accurate, 436 MB) | 436 MB | 97.7% | 99.5% | Desktop only |
-| Full 8-bit (higher accuracy, 469 MB) | 469 MB | 96.9% | 98.8% | Desktop only |
+| Model | Size | Species accuracy | Genus accuracy | High-conf greedy | Availability |
+|---|---:|---:|---:|---:|---|
+| **Distilled (fast, 73 MB)** *(default)* | 73 MB | 94.9% | 98.6% | 98.4% | All devices, including phones |
+| Full 4-bit (more accurate, 233 MB) | 233 MB | 95.7% | 98.5% | 99.0% | Desktop only |
+| Full int8 (most accurate, 436 MB) | 436 MB | 97.7% | 99.5% | 99.4% | Desktop only |
+| Full 8-bit (higher accuracy, 469 MB) | 469 MB | 96.9% | 98.8% | 99.0% | Desktop only |
 
 All models use the **GTDB r232 (no singletons)** taxonomy and can predict **57,613 species**
 across 13,847 genera, 3,313 families, 1,340 orders, 395 classes and 127 phyla. Accuracies are on
-the 1,000-genome validation sample.
+the 1,000-genome validation sample. **High-conf greedy** is top-1 species accuracy on calls the
+app labels High confidence at the default cutoffs (p ≥ 0.70, ≥ 32 embedded markers, stack
+agreement ≥ 0.75 with 2+ stacks; the validation sample is one 32-marker stack per genome, so the
+agreement check does not apply there).
 
 For full models with the best accuracy, use the
 [Barbet CLI tool](https://github.com/houndry/barbet) or run on the

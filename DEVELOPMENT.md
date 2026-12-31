@@ -42,10 +42,10 @@ runtime and no back end.
   caching for successful `/_app/immutable /assets /ort /wasm-tools` responses only (404s are `no-store`), binds 127.0.0.1
 
 The remaining `assets/` files are the local, gitignored mirror of the R2 bucket. They are never part of a build:
-- `assets/rank1024_int8.onnx` — knowledge-distilled rank-512 low-rank classifier, `MatMulNBits` 8-bit weights (block 32, symmetric) after QAT (73 MB; genus 0.986 / species 0.949 on the 1,000-genome validation sample; **default model everywhere**, labeled `Distilled (fast, 73 MB)`; only model on phones)
-- `assets/nbits4_bs128_asym_acc4.onnx` — full model, 4-bit `MatMulNBits` (block 128, asymmetric, accuracy_level 4), non-distilled (233 MB; genus 0.985 / species 0.957; desktop only), labeled `Full 4-bit (more accurate, 233 MB)`
-- `assets/full_dynint8.onnx` — full model, dynamic int8 (`quantize_dynamic`, QInt8 per-channel), non-distilled; most accurate and fast in ORT-web (436 MB; genus 0.995 / species 0.977; desktop only), labeled `Full int8 (most accurate, 436 MB)`
-- `assets/nbits8_asym_b64.onnx` — full model, `MatMulNBits` 8-bit asymmetric (block 64, accuracy_level 4), non-distilled (469 MB; genus 0.988 / species 0.969; desktop only; slower than Full int8 in wasm), labeled `Full 8-bit (higher accuracy, 469 MB)`
+- `assets/rank1024_int8.onnx` — knowledge-distilled rank-512 low-rank classifier, `MatMulNBits` 8-bit weights (block 32, symmetric) after QAT (73 MB; genus 0.986 / species 0.949 / high-conf greedy 0.984 on the 1,000-genome validation sample; **default model everywhere**, labeled `Distilled (fast, 73 MB)`; only model on phones)
+- `assets/nbits4_bs128_asym_acc4.onnx` — full model, 4-bit `MatMulNBits` (block 128, asymmetric, accuracy_level 4), non-distilled (233 MB; genus 0.985 / species 0.957 / high-conf greedy 0.990; desktop only), labeled `Full 4-bit (more accurate, 233 MB)`
+- `assets/full_dynint8.onnx` — full model, dynamic int8 (`quantize_dynamic`, QInt8 per-channel), non-distilled; most accurate and fast in ORT-web (436 MB; genus 0.995 / species 0.977 / high-conf greedy 0.994; desktop only), labeled `Full int8 (most accurate, 436 MB)`
+- `assets/nbits8_asym_b64.onnx` — full model, `MatMulNBits` 8-bit asymmetric (block 64, accuracy_level 4), non-distilled (469 MB; genus 0.988 / species 0.969 / high-conf greedy 0.990; desktop only; slower than Full int8 in wasm), labeled `Full 8-bit (higher accuracy, 469 MB)`
 - `assets/esm2_t6_8M_layer6.onnx` — ESM2 t6 8M, layer-6 representations fp32 (30 MB; desktop default — exact parity with the training embeddings, 187 ms per 300-aa / 566 ms per 700-aa sequence at 1 thread); selectable as `esm_fp32`
 - `assets/esm2_t6_8M_layer6_int8.onnx` — ESM2 t6 8M, layer-6 representations dynamic int8 (7.9 MB; phone default; pooled embedding vs fp32 max abs diff 0.056, cosine 0.9991–0.9995); selectable as `esm_int8`
 - `assets/bac120-pfam.hmm.h3*`, `assets/bac120-tigrfam.hmm.h3*` — pressed BAC120 marker HMM databases
@@ -122,7 +122,7 @@ Single-page client-side flow; no back end. Views are driven by the hash (`#/new`
   with four rows — Markers (presets 32/64/96/120 + exact 32–120), Repeats (presets 1/2/4/8 + exact 1–10),
   CPU budget (presets 2/4/8/16 + exact 1–32 threads shared by all running stages; memory budget
   is derived automatically: ~half reported RAM, floor 4 GB desktop / 2 GB phones), Model (radio list
-  with size, species/genus accuracy and a `Model card` link per model), Embedding model (radio list for
+  with size, species/genus/high-conf greedy accuracy and a `Model card` link per model), Embedding model (radio list for
   ESM2 t6 fp32 30 MB vs int8 7.9 MB; default is device-dependent, desktop fp32 / phones int8; stored as
   `embeddingModel` in `barbet.settings.v1`) — validation messages instead of silent clamping,
   `Reset to defaults` (restores built-in values: 64 markers × 2 repeats, Distilled (fast, 73 MB)
@@ -166,7 +166,7 @@ Single-page client-side flow; no back end. Views are driven by the hash (`#/new`
     is migrated to the new key and removed on load. UI cutoffs editable in Settings → Confidence
     cutoffs (agreement is Medium-only and ignored for a single stack; Reset restores 0.70/32/0.75 and 0.50/16).
   - **Model page** (`#/model`, opened by clicking the model name on a sample or in Settings → Models):
-    model card (accuracy, taxonomy, predictable ranks, input, active embedding model) + searchable list of the 57,613
+    model card (species/genus/high-conf greedy accuracy, taxonomy, predictable ranks, input, active embedding model) + searchable list of the 57,613
     predictable species with their lineage, to check whether a species is in the model's taxonomy.
   - **Sample**: species as the h1 (italic serif, linked to its GTDB entry
     `https://gtdb.ecogenomic.org/tree?r=…` in a new tab) with file name + confidence badge above, lineage

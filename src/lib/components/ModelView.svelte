@@ -2,7 +2,7 @@
   // Model card, with a search over the species the model can predict.
   import { EMBEDDING_MODELS, MODELS } from "../engine/engine.js";
   import { formatInt } from "../format.js";
-  import { ACCURACY_NOTE, EMBEDDING_COPY, MODEL_COPY, embeddingOptionText, modelOptionText, normalizeEmbeddingModel, TAXONOMY_NAME } from "../models.js";
+  import { ACCURACY_NOTE, EMBEDDING_COPY, HIGH_CONF_NOTE, MODEL_COPY, embeddingOptionText, modelOptionText, normalizeEmbeddingModel, TAXONOMY_NAME } from "../models.js";
   import { app, speciesCanPredictText, taxaSummaryText } from "../state/app.svelte.js";
   import { goBack } from "../state/navigation.js";
   import { searchSpecies, speciesIndex } from "../taxonomy.js";
@@ -37,7 +37,7 @@
   <dl class="sheet ledger model-panel">
     <div><dt>Model</dt><dd>{modelOptionText(id)} <span class="model-id mono">{MODELS[id].label}</span></dd></div>
     <div><dt>Embedding model</dt><dd>{embeddingOptionText(embeddingId)} <span class="model-id mono">{EMBEDDING_MODELS[embeddingId].label}</span> <span class="help">{EMBEDDING_COPY[embeddingId].note}. Change in Settings.</span></dd></div>
-    <div><dt>Accuracy</dt><dd>Species {copy.species} · Genus {copy.genus} <span class="help">{ACCURACY_NOTE}</span></dd></div>
+    <div><dt>Accuracy</dt><dd>Species {copy.species} · Genus {copy.genus} · High-conf greedy {copy.highConf} <span class="help">{ACCURACY_NOTE}. {HIGH_CONF_NOTE}.</span></dd></div>
     <div><dt>Taxonomy</dt><dd>{TAXONOMY_NAME}</dd></div>
     <div><dt>Can predict</dt><dd>{taxaSummaryText()}</dd></div>
     <div><dt>Input</dt><dd>120 BAC120 marker proteins → 320-d protein embeddings</dd></div>
