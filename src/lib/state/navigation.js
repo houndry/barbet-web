@@ -13,8 +13,9 @@ export const narrow = matchMedia("(max-width: 1099px)"); // matches the drawer b
 const $ = (id) => document.getElementById(id);
 
 export const focusById = (id) => $(id)?.focus();
-export const focusMain = () => $("main").focus({ preventScroll: true });
-export const focusTitle = () => $("view-title").focus({ preventScroll: true });
+export const focusMain = () => $("main")?.focus({ preventScroll: true });
+// Overview has no #view-title heading; fall back to <main> so focus never throws from a view swap.
+export const focusTitle = () => ($("view-title") || $("main"))?.focus({ preventScroll: true });
 
 export function focusList() {
   const target = $("sample-list");

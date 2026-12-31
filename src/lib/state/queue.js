@@ -31,9 +31,12 @@ export function startRun() {
   app.rejected = [];
   if (!list.filtered.includes(added[0])) clearFilters();
   app.selectedId = added.length === 1 && !busy ? added[0].id : null;
-  go("", { replace: true });
-  announce(`${plural(added.length, "genome")} queued`);
-  void processQueue();
+  try {
+    go("", { replace: true });
+  } finally {
+    announce(`${plural(added.length, "genome")} queued`);
+    void processQueue();
+  }
 }
 
 export function removeSample(sample) {
