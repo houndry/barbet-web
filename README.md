@@ -1,4 +1,4 @@
-# BarbetWeb
+# BarbetWeb — bacterial taxonomic classification
 
 [![Deploy GitHub Pages](https://github.com/houndry/barbet-web/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/houndry/barbet-web/actions/workflows/pages.yml)
 
